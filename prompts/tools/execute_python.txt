@@ -1,0 +1,58 @@
+Safely execute Python code.
+
+PURPOSE
+- Run Python scripts, test algorithms, do pip installations, operate desktop files.
+- Test small Python snippets without creating a file.
+
+PARAMETERS
+- code (string, required): The Python code to execute.
+- mode (string, optional): "sandbox" (default, isolated, no desktop/network) or "local" (real environment, can write to ~/Desktop, can access network).
+- timeout (integer, REQUIRED): 执行超时秒数（上限，非预期耗时，≤600）。**必须显式传**，例如 timeout: 120；不传会被运行时拒绝。
+- reset (boolean, optional, local 模式): True = 先清空本会话的持久变量空间再执行。
+
+WHEN TO USE
+- Running Python scripts or algorithms.
+- Testing imports: `python -c "import x"` (smoke test only, not acceptance).
+- pip installations.
+- Operating desktop files (mode=local only).
+
+WHEN NOT TO USE
+- Running system shell commands (ls/pwd/git) → use execute_shell instead.
+- Fetching web/API data → use fetch_url instead.
+- Long-running processes that need to stream output interactively → prefer execute_shell.
+
+GOOD EXAMPLE
+```
+execute_python(code="import json; print(json.dumps({'a': 1, 'b': 2}, indent=2))", timeout=120)
+# → Quick, self-contained Python snippet, with explicit timeout.
+execute_python(code="print(open('/repo/src/auth.py').read()[:500])")
+# → Read first 500 chars of a file via Python (when execute_shell isn't suitable).
+```
+
+BAD EXAMPLE
+```
+execute_python(code="import os; os.system('rm -rf /repo/src')")
+# ❌ Destructive operation — confirm with user first, and use execute_shell for shell ops.
+```
+
+RETURN VALUE
+- stdout output, exit code, or error if code fails.
+
+MUST (hard rules, not suggestions)
+- mode=sandbox (default): sandbox isolation, no desktop/network access.
+- mode=local: real environment, can write to ~/Desktop, can access network.
+- **本地模式变量持久 (持久内核)**: local + 会话下, 你 `a = ...` 定义的变量会存活到
+  下一次 execute_python 调用 (同一会话) —— 迭代调试/多步分析时先存变量再引用
+  (`print(len(grid))`), 不要每轮重写整个求解脚本; 需要清空时 `reset=True`。
+  报 NameError 说明变量没存成或被 reset/超时回滚过 —— 先重存, 别盲猜。
+- **引用数据文件前先确认真实文件名**（路径确认纪律）：沙盒共享宿主文件系统，
+  绝对路径直接有效 — 报 FileNotFoundError/Errno 2 多半是猜了不存在的路径，
+  先 `os.listdir(父目录)` / `glob` / read_file 列出真实文件名再引用，别换写法连撞。
+- Running system commands (ls/pwd/git) → use execute_shell.
+- Fetching web/API data → use fetch_url.
+- **输出额度是动态的（2026-11-26 起生效）**：跑脚本/测试/读文件类代码
+  给 50000 字额度一次看全；只 print 少量结果也照常返回。不要去打印
+  `print(x[:100])` 缩着看——想读全就直接 print 全量，额度够用。
+- **输出被截断时读存档文件，不要换写法重跑**：结果尾部出现 `截断 N 字符` /
+  `完整输出已存档: <路径>` 时，按给出的存档绝对路径 `read_file` 读全量，
+  不要改 print 区间再跑。

@@ -1,0 +1,43 @@
+HTTP GET to fetch web page or API data.
+
+
+WHEN TO PREFER (over Shell/curl): 已知 URL 要抓网页/API 正文 → 用本工具（直接返回正文、不落临时文件）；Shell curl 的输出要重定向到文件再读，多一步且易丢编码。
+PURPOSE
+- Fetch the full content of a specific web page or API endpoint you already located.
+- Only supports HTTP GET — no POST, no login/authentication.
+
+PARAMETERS
+- url (string, required): The full URL to fetch (must start with http:// or https://).
+- per_page (integer, optional): For JSON array responses (e.g. GitHub search), number of items to return (default 15, max 100).
+- fields (array of strings, optional): For JSON array responses, a JSON array of field names to keep per item (e.g. ["full_name","desc","stars","url"]). It MUST be an array, not one combined string; omit it to auto-pick compact fields.
+- max_length (integer, optional): Max characters returned. Default 80000 — this is a cap, not unlimited; longer responses are truncated (a truncation/archive pointer is returned when available). For JSON arrays prefer per_page/fields over raising this.
+
+WHEN TO USE
+- You have a URL from web_search results and need the full page content.
+- You need to fetch API data from a public endpoint (GET only).
+- The response is a JSON array (e.g. GitHub search) — the tool auto-projects to top-N × key fields.
+
+WHEN NOT TO USE
+- General web search → use web_search first to find the URL.
+- You need to POST data or authenticate → not supported by this tool.
+- You already have the page content in context → don't refetch.
+
+GOOD EXAMPLE
+```
+fetch_url(url="https://api.github.com/search/repositories?q=python", per_page=5, fields=["full_name","stargazers_count","html_url"])
+# → Fetches GitHub search results with compact projection (fields is an array argument, not a URL query string).
+```
+
+BAD EXAMPLE
+```
+fetch_url(url="https://example.com")
+# ❌ Only if you actually need example.com's content — don't fetch just to browse.
+```
+
+RETURN VALUE
+- Page content as text/HTML, or JSON for API endpoints. For JSON arrays, auto-projected to top-N × key fields (full_name/desc/stars/url style).
+- Use per_page and fields to control output size — don't rely on max_length to avoid truncation.
+
+NOTES
+- Only supports HTTP GET, no POST/login.
+- If the response is a JSON array, automatic compact projection is applied: top-N items × key fields.

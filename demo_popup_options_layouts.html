@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>选择弹窗显示方案 · 由简到难</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    line-height: 1.6;
+    padding: 32px 20px 64px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  /* ── 页头 ── */
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 {
+    font-size: 30px; margin-bottom: 10px;
+    background: linear-gradient(135deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  header p { color: #94a3b8; font-size: 14px; }
+  .legend {
+    max-width: 1080px; margin: 0 auto 34px; padding: 14px 18px;
+    background: rgba(56,189,248,.06); border: 1px solid rgba(56,189,248,.25);
+    border-radius: 12px; font-size: 13px; color: #bae6fd;
+  }
+  .legend b { color: #e0f2fe; }
+
+  /* ── 方案卡片 ── */
+  .card {
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 18px;
+    padding: 24px 26px 28px;
+    margin-bottom: 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card.before { border-top: 4px solid #f87171; }
+  .card.s1 { border-top: 4px solid #fbbf24; }
+  .card.s2 { border-top: 4px solid #a3e635; }
+  .card.s3 { border-top: 4px solid #34d399; }
+  .card.s4 { border-top: 4px solid #38bdf8; }
+  .card.s5 { border-top: 4px solid #c084fc; }
+
+  .card-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; margin-bottom: 6px; flex-wrap: wrap;
+  }
+  .card-title { font-size: 20px; font-weight: 700; color: #f8fafc; }
+  .card-title .em { color: #fcd34d; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12px; padding: 4px 11px; border-radius: 999px;
+    background: rgba(255,255,255,.08); color: #cbd5e1;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  .badge.diff { font-weight: 700; }
+  .badge.d1 { background: rgba(251,191,36,.16); color: #fcd34d; border-color: rgba(251,191,36,.4); }
+  .badge.d2 { background: rgba(163,230,53,.16); color: #bef264; border-color: rgba(163,230,53,.4); }
+  .badge.d3 { background: rgba(52,211,153,.16); color: #6ee7b7; border-color: rgba(52,211,153,.4); }
+  .badge.d4 { background: rgba(56,189,248,.16); color: #7dd3fc; border-color: rgba(56,189,248,.4); }
+  .badge.d5 { background: rgba(192,132,252,.16); color: #d8b4fe; border-color: rgba(192,132,252,.4); }
+  .badge.rec { background: rgba(52,211,153,.2); color: #6ee7b7; border-color: #34d399; }
+
+  .card-desc { color: #94a3b8; font-size: 14px; margin: 8px 0 14px; }
+  .changes {
+    font-size: 13px; color: #cbd5e1; background: rgba(0,0,0,.22);
+    border-left: 3px solid #475569; border-radius: 0 8px 8px 0;
+    padding: 10px 14px; margin-bottom: 18px;
+  }
+  .changes .k { color: #7dd3fc; font-weight: 600; }
+  .changes code {
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px;
+    background: rgba(255,255,255,.07); padding: 1px 5px; border-radius: 4px; color: #fbbf24;
+  }
+
+  /* ── 终端模拟 ── */
+  .term {
+    background: #1b1b1b;
+    border: 1px solid #333;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(0,0,0,.45);
+  }
+  .term-bar {
+    height: 30px; background: #2a2a2a; display: flex; align-items: center;
+    padding: 0 12px; gap: 7px; border-bottom: 1px solid #383838;
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  .term-name { margin-left: 8px; color: #888; font-size: 11px; font-family: "SF Mono", Menlo, monospace; }
+  .term-body {
+    font-family: "SF Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-size: 12.5px; line-height: 1.75; padding: 16px 18px;
+    color: #d4d4d4; white-space: pre-wrap; word-break: break-word;
+  }
+  .term-body .title { color: #fff; font-weight: 700; }
+  .term-body .rule { color: #3a3a3a; }
+  .term-body .hint { color: #888888; }
+  .term-body .sel { background: #2a2a4a; color: #fff; font-weight: 700; }
+  .term-body .num { color: #f5c26b; font-weight: 700; }
+  .term-body .desc { color: #9a9a9a; }
+  .term-body .noise { color: #b45c5c; font-style: italic; }
+  .term-body .box { color: #7dd3fc; }
+  .term-body .custom { color: #c084fc; }
+  .term-body .q { color: #e2e8f0; }
+
+  /* ── 结论条 ── */
+  .verdict {
+    display: flex; gap: 10px; align-items: flex-start; font-size: 13px;
+    margin-top: 14px; padding: 10px 14px; border-radius: 8px;
+    background: rgba(255,255,255,.04); color: #cbd5e1;
+  }
+  .verdict.good { background: rgba(52,211,153,.08); color: #a7f3d0; }
+  .verdict.warn { background: rgba(245,158,11,.08); color: #fde68a; }
+  .verdict .tag { font-weight: 700; white-space: nowrap; }
+
+  .foot {
+    text-align: center; color: #64748b; font-size: 12px; margin-top: 36px;
+    border-top: 1px solid rgba(255,255,255,.08); padding-top: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>选择弹窗显示方案 · 由简到难</h1>
+    <p>统一场景：长文本 + 3 个带描述的方案 + 1 个「其他」。模拟真实 TUI 全屏选择面板（配色取自 <code>pt_app.py</code> 样式表）。</p>
+  </header>
+
+  <div class="legend">
+    <b>读图说明</b>　每个方案卡片上方标注改动点与难度；下方是终端里的实际观感。
+    共同要解决的三个痛点：<b>① 文本一多就乱</b>　<b>② 看不出哪些能选</b>　<b>③ 想输入「方案一/二/三」或上下键+Enter 选，却选不了</b>。
+  </div>
+
+  <!-- ═══════ 现状 ═══════ -->
+  <section class="card before">
+    <div class="card-head">
+      <div class="card-title">现状 · 多选条状渲染</div>
+      <div class="badges">
+        <span class="badge">multi=True</span>
+        <span class="badge">老条状分支</span>
+        <span class="badge">= 用户截图那种</span>
+      </div>
+    </div>
+    <div class="card-desc">方案选择弹窗被判为「多选」，跳过方块布局，落入老条状分支——这是「乱、选不了」的源头。</div>
+    <div class="changes">
+      <span class="k">病根</span>　<code>_render_pick_panel</code> 的分派条件 <code>_pick_block and not _pick_multi</code> 把多选排除；
+      数字直选 binding 也带 <code>not self._pick_multi</code>；末尾还留着开发噪音「选中值回给调用方」。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="q">? 检测到 3 处 schema 不一致，且迁移脚本缺失。请选择处理路径：</span>
+
+  <span class="box">[ ]</span> 1. 方案一：直接改 schema 并回填
+       该方案改动最小：在 users 表加 status 字段并回填历史值。
+       需停机 5-10 分钟，回滚要执行反向 SQL。
+  <span class="box">[ ]</span> 2. 方案二：新增迁移脚本 + 双写兼容
+       最稳妥：新增 versioned migration，代码层双写新旧字段，
+       灰度验证后再切读。改动较多，但可在线不停机。
+  <span class="box">[ ]</span> 3. 方案三：降级为内存缓存
+       最快但不持久：用 Redis 缓存状态，不碰 DB schema。
+       适合临时验证，重启后需重建缓存。
+  <span class="custom">[ ] ✎ 其他</span>
+
+<span class="noise">选中值回给调用方 (等同原弹窗返回值)</span>
+<span class="hint">SPACE 勾选 · 打字即其他 · ENTER 提交 · ESC 取消</span></div>
+    </div>
+    <div class="verdict warn"><span class="tag">问题</span><span>描述折行后缩进飘忽、层次不清；「选中值回给调用方」是开发噪音；数字键无效、打字只进「其他」；没有"这是一组可选方案"的视觉锚点。</span></div>
+  </section>
+
+  <!-- ═══════ 方案 1 ═══════ -->
+  <section class="card s1">
+    <div class="card-head">
+      <div class="card-title">方案 1 · <span class="em">文案层急救</span></div>
+      <div class="badges">
+        <span class="badge diff d1">难度 ★☆☆☆☆</span>
+        <span class="badge">改 2~3 行字符串</span>
+        <span class="badge">不动渲染分支</span>
+      </div>
+    </div>
+    <div class="card-desc">只删掉开发噪音尾行、把 hint 改成说人话，并把数字直选的提示去掉（不撒谎）。布局仍是条状。</div>
+    <div class="changes">
+      <span class="k">改动</span>　删 <code>pt_app.py:2783</code> 的「选中值回给调用方」；
+      <code>:2755-2762</code> hint 改为「SPACE 勾选需要的方案 → ENTER 提交；按数字选方案暂不可用，请用空格勾选」。
+      <span class="k">收益</span>　看不懂的文字消失，用户知道怎么操作。<span class="k">代价</span>　布局依旧乱，依旧不能数字直选。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="q">? 检测到 3 处 schema 不一致，且迁移脚本缺失。请选择处理路径：</span>
+
+  <span class="box">[ ]</span> 1. 方案一：直接改 schema 并回填
+       该方案改动最小：在 users 表加 status 字段并回填历史值。
+       需停机 5-10 分钟，回滚要执行反向 SQL。
+  <span class="box">[ ]</span> 2. 方案二：新增迁移脚本 + 双写兼容
+       最稳妥：新增 versioned migration，代码层双写新旧字段，
+       灰度验证后再切读。改动较多，但可在线不停机。
+  <span class="box">[ ]</span> 3. 方案三：降级为内存缓存
+       最快但不持久：用 Redis 缓存状态，不碰 DB schema。
+       适合临时验证，重启后需重建缓存。
+  <span class="custom">[ ] ✎ 其他</span>
+
+<span class="hint">SPACE 勾选需要的方案 → ENTER 提交（用空格勾选，不是打字输方案名）</span></div>
+    </div>
+
+    <div style="margin-top:14px; padding:12px 16px; background:rgba(251,191,36,.06); border:1px dashed rgba(251,191,36,.3); border-radius:10px; font-size:13px; color:#fde68a;">
+      <b>补：另一种形态——「前面没方框、就一行字」</b>（单选 + 无描述，走 <code style="color:#fbbf24">prefix="  "</code> 的条状渲染，<code style="color:#fbbf24">pt_app.py:2776</code>）。
+      方案一同款修法在这里：删噪音尾行、hint 换成说人话；<b>布局一字不动</b>，所以这种形态也一样受益：
+    </div>
+
+    <div class="term" style="margin-top:10px">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI（无方框形态）</span></div>
+      <div class="term-body"><span class="q">? 是否继续执行「杭州2000元三日游推荐报告」？</span>
+
+  继续执行「杭州2000元三日游推荐报告」  <span class="noise">← 改前：就一行字，没有方框也没有编号</span>
+  先不继续（收手）
+
+<span class="noise">选中值回给调用方 (等同原弹窗返回值)</span>
+<span class="hint">↑↓ 移动 · 1-2 直选 · ENTER 选中 · ESC 取消</span></div>
+    </div>
+    <div class="term" style="margin-top:8px">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI（改后）</span></div>
+      <div class="term-body"><span class="q">? 是否继续执行「杭州2000元三日游推荐报告」？</span>
+
+  继续执行「杭州2000元三日游推荐报告」
+  先不继续（收手）
+
+<span class="hint">↑↓ 移动 · 1-2 直选 · ENTER 选中 · ESC 取消（无方框版：数字直选或上下键+回车）</span></div>
+    </div>
+
+    <div class="verdict good"><span class="tag">已实施 ✓</span><span>用户拍板采用方案一：删开发噪音尾行 + hint 说人话，<b>有方框 / 没方框两种条状形态一并覆盖</b>。改动 3 处字符串，不动任何键位/渲染分支。</span></div>
+  </section>
+
+  <!-- ═══════ 方案 2 ═══════ -->
+  <section class="card s2">
+    <div class="card-head">
+      <div class="card-title">方案 2 · <span class="em">条状里加视觉锚点</span></div>
+      <div class="badges">
+        <span class="badge diff d2">难度 ★★☆☆☆</span>
+        <span class="badge">渲染函数内小改</span>
+        <span class="badge">仍是多选</span>
+      </div>
+    </div>
+    <div class="card-desc">保留多选条状，但给每个方案加清晰编号角标、选中态底色、问题区与选项之间的分隔线，长描述用次级色统一缩进。</div>
+    <div class="changes">
+      <span class="k">改动</span>　在 <code>_render_pick_panel</code> 条状分支里：选项前缀从 <code>[ ]</code> 改为 <code>[1] [2] [3]</code> 编号；
+      选中的行用 <code>&lt;cmd_selected&gt;</code> 底色高亮；问题区下方加一条 <code>─</code> 分隔线；描述文字统一降为次级色。
+      <span class="k">收益</span>　层次清楚、一眼看出"这是 3 个可选项"、选中态明确。<span class="k">代价</span>　仍没有数字直选，长文本依旧要折行。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="title">? 检测到 3 处 schema 不一致，且迁移脚本缺失。请选择处理路径：</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+  <span class="num">[1]</span> <span class="title">方案一：直接改 schema 并回填</span>
+       <span class="desc">改动最小：users 表加 status 字段并回填历史值。</span>
+       <span class="desc">需停机 5-10 分钟，回滚要执行反向 SQL。</span>
+  <span class="sel">[2] 方案二：新增迁移脚本 + 双写兼容</span>
+       <span class="sel">最稳妥：versioned migration，代码层双写新旧字段，灰度验证后切读。</span>
+       <span class="sel">改动较多，但可在线不停机。</span>
+  <span class="num">[3]</span> <span class="title">方案三：降级为内存缓存</span>
+       <span class="desc">最快但不持久：Redis 缓存状态，不碰 DB schema。</span>
+       <span class="desc">适合临时验证，重启后需重建缓存。</span>
+  <span class="custom">[✎]</span> 其他（输入自定义方案）
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+<span class="hint">↑↓ 移动 · SPACE 勾选 · ENTER 提交 · ESC 取消</span></div>
+    </div>
+    <div class="verdict"><span class="tag">适用</span><span>必须保留多选（一次选多个方案）时的最优折中：改动小，观感提升明显。</span></div>
+  </section>
+
+  <!-- ═══════ 方案 3 ═══════ -->
+  <section class="card s3">
+    <div class="card-head">
+      <div class="card-title">方案 3 · <span class="em">方块布局扩展到多选</span></div>
+      <div class="badges">
+        <span class="badge diff d3">难度 ★★★☆☆</span>
+        <span class="badge">放宽分派条件 + 数字勾选</span>
+        <span class="badge rec">推荐（根治）</span>
+      </div>
+    </div>
+    <div class="card-desc">让多选也走三段式方块布局（有分隔线、描述对齐列、底色高亮），并让数字 1-9 在多选里也能勾选切换——既解决"乱"，又解决"选不了"。</div>
+    <div class="changes">
+      <span class="k">改动</span>　① <code>:2753</code> 分派条件去掉 <code>not _pick_multi</code>，多选也走 <code>_render_pick_block</code>；
+      ② 方块分支的 <code>row</code> 生成处加 <code>[ ]</code>/<code>[✓]</code> 前缀；
+      ③ 放宽 <code>:830</code> 数字 binding 的 <code>not _pick_multi</code>，让数字=勾选切换；
+      ④ 方块分支本就没有开发噪音尾行。
+      <span class="k">收益</span>　用户看到的就是"一组带编号的卡片"，按数字或空格都能选，ENTER 提交。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="title">? 检测到 3 处 schema 不一致，且迁移脚本缺失。请选择处理路径：</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+  <span class="sel">[✓] 2. 方案二：新增迁移脚本 + 双写兼容   最稳妥：versioned migration，代码层双写新旧字段，灰度验证后切读</span>
+  <span class="num">[ ] 1. 方案一：直接改 schema 并回填     改动最小：users 表加 status 字段并回填历史值；需停机 5-10 分钟</span>
+  <span class="num">[ ] 3. 方案三：降级为内存缓存           最快但不持久：Redis 缓存状态，不碰 DB schema；重启后需重建缓存</span>
+  <span class="custom">[ ] 4. ✎ 其他（输入自定义方案）</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+<span class="hint">↑↓ 移动 · 1-4 勾选 · SPACE 勾选 · ENTER 提交 · ESC 取消</span></div>
+    </div>
+    <div class="verdict good"><span class="tag">推荐</span><span>根治"乱 + 选不了"，保留多选语义。改动集中在渲染分派与键位 filter，不动 core、不动链路。</span></div>
+  </section>
+
+  <!-- ═══════ 方案 4 ═══════ -->
+  <section class="card s4">
+    <div class="card-head">
+      <div class="card-title">方案 4 · <span class="em">方案选择改单选直选</span></div>
+      <div class="badges">
+        <span class="badge diff d4">难度 ★★★☆☆</span>
+        <span class="badge">改 multi=False</span>
+        <span class="badge">需核 reject_mode 语义</span>
+      </div>
+    </div>
+    <div class="card-desc">方案选择本质是"选一个主方案"，把两处 <code>multi=True</code> 改成 <code>multi=False</code>，自动落入方块布局 + 1-N 数字直选 + 底色高亮，最贴近"上下键+Enter 选一个"的直觉。</div>
+    <div class="changes">
+      <span class="k">改动</span>　<code>chat_handler.py:2384/2694</code> 的 <code>multi=True</code> → <code>False</code>；
+      自动命中 <code>_pick_block and not _pick_multi</code> → 方块布局。
+      <span class="k">收益</span>　1/2/3 直接选、↑↓+ENTER 选当前行，无开发噪音，最简洁。
+      <span class="k">风险</span>　需确认 <code>reject_mode=True</code> 在单选 <code>_confirm_loop_tui</code> 下的驳回/编辑语义不丢。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="title">? 检测到 3 处 schema 不一致，且迁移脚本缺失。请选择处理路径：</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+  <span class="num">1.</span> 方案一：直接改 schema 并回填
+       改动最小：users 表加 status 字段并回填历史值；需停机 5-10 分钟
+
+  <span class="sel">2. 方案二：新增迁移脚本 + 双写兼容                         ← 当前选中</span>
+     <span class="sel">最稳妥：versioned migration，代码层双写新旧字段，灰度验证后切读</span>
+
+  <span class="num">3.</span> 方案三：降级为内存缓存
+       最快但不持久：Redis 缓存状态，不碰 DB schema；重启后需重建缓存
+
+  <span class="custom">4.</span> ✎ 其他（输入自定义方案）
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+<span class="hint">↑↓ 移动 · 1-4 直选 · ENTER 选中 · ESC 取消</span></div>
+    </div>
+    <div class="verdict good"><span class="tag">适用</span><span>若确认"一次只选一个方案"，这是改动最小、体验最顺的方案——用户直觉的上下键+Enter 直接成立。</span></div>
+  </section>
+
+  <!-- ═══════ 方案 5 ═══════ -->
+  <section class="card s5">
+    <div class="card-head">
+      <div class="card-title">方案 5 · <span class="em">全新卡片式选择面板</span></div>
+      <div class="badges">
+        <span class="badge diff d5">难度 ★★★★★</span>
+        <span class="badge">新组件 + 状态机</span>
+        <span class="badge">对标 Claude Code / OpenCode</span>
+      </div>
+    </div>
+    <div class="card-desc">独立设计的选择卡片：每个方案一张卡，带编号角标、标题、描述、可选预览；支持数字直选、上下键、展开详情、打字过滤。彻底告别"乱"。</div>
+    <div class="changes">
+      <span class="k">改动</span>　新建 <code>AskCard</code> 式面板组件 + 选中/展开/过滤状态机 + 接入 <code>select_option</code>；
+      可复用网页端 12-07 已做的 <code>OptionItem {label, description}</code> 结构。
+      <span class="k">收益</span>　长文本、多选项都清晰可控，可扩展预览/diff。
+      <span class="k">代价</span>　改动面最大，需完整回归（面板、键位、非 TTY 兜底、子代理）。
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-name">xiaolei — 全屏 TUI</span></div>
+      <div class="term-body"><span class="title">请选择处理路径</span>
+<span class="q">检测到 3 处 schema 不一致，且迁移脚本缺失。选一个主方案：</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+<span class="sel">┌─ [1] 方案二：新增迁移脚本 + 双写兼容 ────────────────────────────┐</span>
+<span class="sel">│ 最稳妥：新增 versioned migration，代码层双写新旧字段，            │</span>
+<span class="sel">│ 灰度验证后再切读。改动较多，但可在线不停机。           [展开详情] │</span>
+<span class="sel">└────────────────────────────────────────────────────────────────┘</span>
+<span class="num">┌─ [2] 方案一：直接改 schema 并回填 ───────────────────────────────┐</span>
+<span class="num">│ 改动最小：users 表加 status 字段并回填历史值。需停机 5-10 分钟。 │</span>
+<span class="num">└────────────────────────────────────────────────────────────────┘</span>
+<span class="num">┌─ [3] 方案三：降级为内存缓存 ─────────────────────────────────────┐</span>
+<span class="num">│ 最快但不持久：Redis 缓存状态，不碰 DB schema；重启后需重建缓存。 │</span>
+<span class="num">└────────────────────────────────────────────────────────────────┘</span>
+<span class="hint">  也可以直接输入自定义方案…</span>
+<span class="rule">────────────────────────────────────────────────────────────────────</span>
+<span class="hint">↑↓ 选择 · 1-3 直选 · ENTER 确认 · TAB 展开详情 · ESC 取消</span></div>
+    </div>
+    <div class="verdict warn"><span class="tag">适用</span><span>作为长期目标：把"选择体验"做成产品级能力，可复用网页端 OptionItem 结构。适合专门排期做。</span></div>
+  </section>
+
+  <div class="foot">
+    基于真实 TUI 配色与现状代码生成 · 2026-12-08 · 详图见 Hermes 执行记录《弹窗格式乱与无法选择方案深度分析》
+  </div>
+</div>
+</body>
+</html>

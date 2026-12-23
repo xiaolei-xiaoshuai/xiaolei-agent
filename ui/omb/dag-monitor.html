@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DAG 协作状态机监控</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #151c2c;
+    --panel2: #1a2338;
+    --line: #26334d;
+    --text: #dce6f5;
+    --muted: #7d8db0;
+    --accent: #4da3ff;
+
+    --pending: #3a4356;
+    --ready: #4da3ff;
+    --running: #22c3a6;
+    --awaiting: #b06bff;
+    --rework: #ff9f43;
+    --queued: #f7c948;
+    --done: #2ecc71;
+    --verified: #0f9d58;
+    --failed: #ff5b5b;
+    --skipped: #5b6472;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #app { height: 100%; }
+  body {
+    background: radial-gradient(1000px 600px at 30% -10%, #16203a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ── 顶部状态栏 ── */
+  #header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  header h1 { font-size: 20px; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .badge {
+    font-size: 11px; padding: 3px 9px; border-radius: 20px;
+    border: 1px solid var(--line); color: var(--muted); background: var(--panel2);
+  }
+  .ctl { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+  .ctl button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; transition: .15s;
+  }
+  .ctl button:hover { border-color: var(--accent); color: var(--accent); }
+  .ctl button:disabled { opacity: .4; cursor: not-allowed; }
+  .ctl button.primary { background: #24406b; border-color: var(--accent); color: #cfe5ff; }
+  #runid { font-size: 11px; font-family: ui-monospace, SFMono-Regular, monospace; }
+
+  /* ── 主内容区 ── */
+  #main { flex: 1; display: flex; overflow: hidden; }
+  #wrap { display: grid; grid-template-columns: minmax(520px, 1fr) 280px; gap: 14px; height: 100%; overflow: hidden; }
+  @media (max-width: 1000px) { #wrap { grid-template-columns: 1fr; } }
+
+  /* 2026-11-20 根因修复: 旧值 `flex-direction: flex` 是**非法值** — 浏览器静默丢弃
+     整条声明, 卡片全部回落默认 row → 画布卡 [h3, 画布, 图例] 横排, 图被挤成窄条、
+     图例吃掉剩余空间成一大坨死区。必须显式 column (标题在上, 画布撑满宽度, 图例压底)。 */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; height: 100%; }
+  .card h3 { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .6px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  /* ── DAG 画布 ── */
+  /* 2026-11-20: 旧选择器 #canvas-wrap 指向 HTML 里不存在的 id (死代码, 规则从未生效);
+     画布卡真实 id 是 #dagCanvas。flex/min-height 对 grid 子项无害, position:relative 供浮层锚定。 */
+  #dagCanvas { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* 2026-11-20 布局修复: 图是主角。容器 flex + svg margin:auto:
+     缩放后图比视口小 → 水平垂直居中 (不再钉左上、不再留下方一大坨死空白);
+     比视口大 → margin:auto 自动退化为左上锚定 + 正常滚动, 不破坏滚动起点。
+     缩放后的 CSS 尺寸由 JS 直接写给 svg (旧的 transform scale 不影响布局盒子,
+     缩小后会残留原始尺寸的幻影滚动区 — 死空白根因之一)。 */
+  #dag-canvas-inner { position: relative; flex: 1; min-height: 0; overflow: auto; display: flex; }
+  #dagSvg { margin: auto; display: block; flex: none; }
+  #emptyState {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #64748b; text-align: center; z-index: 2;
+  }
+  #emptyState p { margin-top: 8px; font-size: 14px; }
+
+  /* ── zoom controls ── */
+  #zoomCtl {
+    position: absolute; top: 10px; right: 10px; z-index: 3;
+    display: flex; gap: 4px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px;
+  }
+  #zoomCtl button {
+    background: transparent; border: none; color: var(--text); cursor: pointer;
+    font-size: 14px; padding: 2px 6px; border-radius: 4px; line-height: 1;
+  }
+  #zoomCtl button:hover { background: var(--line); }
+  #zoomPct { font-size: 11px; color: var(--muted); align-self: center; min-width: 32px; text-align: center; }
+
+  /* ── 方块节点风格 ── */
+  .node { cursor: default; }
+  .node rect { transition: fill .35s, stroke .35s, filter .35s, stroke-width .2s; }
+  .node-title { font-size: 16px; fill: #fff; font-weight: 700; }
+  .node-st { font-size: 12px; fill: rgba(255,255,255,.92); letter-spacing: .4px; }
+  .role-tag { font-size: 11px; fill: var(--muted); }
+
+  /* running: 方块发光 + 呼吸 */
+  .node.running rect { stroke: #7ff6dd; stroke-width: 3px; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { filter: drop-shadow(0 0 9px #22c3a6); } }
+
+  /* 状态变更闪光 */
+  .node.flash rect { stroke: #fff; stroke-width: 4px; }
+
+  /* 正交折线 ── */
+  .edge { fill: none; stroke: #2b3854; stroke-width: 2.5; transition: stroke .4s, opacity .4s; }
+  .edge.done { opacity: .7; }
+  .edge.flow { stroke-dasharray: 7 6; animation: edgeflow .55s linear infinite; }
+  @keyframes edgeflow { to { stroke-dashoffset: -13; } }
+
+  #legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+  #legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; }
+
+  /* ── 右侧面板 ── */
+  #right { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  #stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
+  #stats .k { color: var(--muted); }
+  #stats .v { color: var(--text); font-weight: 600; }
+
+  #internal { max-height: 300px; overflow: auto; font-size: 12px; }
+  #internal table { width: 100%; border-collapse: collapse; }
+  #internal th, #internal td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  #internal th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  .st { padding: 1px 7px; border-radius: 10px; font-size: 11px; color: #04101c; font-weight: 600; }
+
+  #lists { font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+  #lists .row { color: var(--muted); }
+  #lists .row b { color: var(--text); font-weight: 600; }
+  #tickets div, #arbitrations div { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; margin-top: 6px; font-size: 11px; color: var(--text); }
+  #tickets span.t, #arbitrations span.a { color: var(--muted); }
+
+  #log { flex: 1; min-height: 170px; max-height: 260px; overflow: auto; font-size: 12px; line-height: 1.7; }
+  #log .ln { padding: 2px 10px; border-left: 3px solid transparent; }
+  #log .ln.hi { border-left-color: var(--accent); animation: slidein .3s; }
+  @keyframes slidein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+
+  /* ── 节点详情面板 (overlay) ── */
+  #nodeDetail {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: 340px; background: var(--panel2); border-left: 1px solid var(--line);
+    padding: 20px; overflow-y: auto; z-index: 20; transform: translateX(100%);
+    transition: transform .25s ease;
+    box-shadow: -4px 0 24px rgba(0,0,0,.35);
+  }
+  #nodeDetail.open { transform: translateX(0); }
+  #nodeDetail h3 { margin-bottom: 14px; color: #38bdf8; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  #closeDetail {
+    margin-left: auto; background: transparent; border: 1px solid var(--line);
+    color: #94a3b8; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;
+  }
+  #closeDetail:hover { border-color: #38bdf8; color: #38bdf8; }
+  .detail-section { margin-bottom: 16px; }
+  .detail-section-title { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .detail-row { margin-bottom: 8px; font-size: 13px; line-height: 1.4; }
+  .detail-label { color: var(--muted); }
+  .detail-value { color: var(--text); margin-left: 6px; word-break: break-all; white-space: pre-wrap; }
+
+  /* ── 历史运行面板 ── */
+  #historicalPanel {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 120px;
+    background: #0f172a; border-top: 1px solid var(--line); padding: 12px 20px;
+    overflow-y: auto; z-index: 5; display: none;
+  }
+  #historicalPanel.shown { display: block; }
+  #historicalPanel h4 { color: #94a3b8; font-size: 12px; margin-bottom: 8px; }
+  .historical-item {
+    display: flex; align-items: center; gap: 10px; padding: 6px 8px;
+    border-radius: 4px; cursor: pointer; font-size: 13px;
+  }
+  .historical-item:hover { background: #1e293b; }
+  .historical-item.selected { background: #1e3a5f; border: 1px solid #38bdf8; }
+  .historical-runid { font-weight: 700; color: #38bdf8; flex: 1; }
+  .historical-mtime { color: #64748b; font-size: 11px; }
+  .historical-terminal { color: #22c55e; font-size: 11px; margin-left: 6px; }
+
+  /* ── 回退提示 ── */
+  #scrollHint { position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%); color: #64748b; font-size: 12px; pointer-events: none; opacity: 0.7; z-index: 4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="header">
+    <h1>DAG 协作状态机 <span class="sub">实时监控 · 线框拓扑</span></h1>
+    <span class="badge">L1 节点状态</span><span class="badge">L2 协作角色 / 仲裁</span><span class="badge">L3 预算 QUEUED / 快照</span>
+    <span class="badge" id="runId">run: —</span>
+    <span id="connDot" class="status-dot status-disconnected"></span>
+    <span id="connText">未连接</span>
+    <div class="ctl">
+      <button id="btnAuto" class="primary">▶ 自动播放</button>
+      <button id="btnStep">单步</button>
+      <button id="btnReset">重置</button>
+      <select id="speed" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
+        <option value="1400">慢</option><option value="750" selected>中</option><option value="320">快</option>
+      </select>
+      <select id="runSelector" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-left:8px;">
+        <option value="">历史运行</option>
+      </select>
+    </div>
+  </header>
+
+  <div id="main">
+    <div id="wrap">
+      <div class="card" id="dagCanvas">
+        <h3>◈ DAG 拓扑推进<span id="stepInfo" style="margin-left:auto;color:var(--accent);font-size:11px;"></span></h3>
+        <div id="dag-canvas-inner">
+          <svg id="dagSvg" viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill="#45639a"/>
+              </marker>
+            </defs>
+            <g id="edges"></g>
+            <g id="nodes"></g>
+          </svg>
+          <div id="emptyState">
+            <div style="font-size: 24px; margin-bottom: 8px;">📊</div>
+            <p id="emptyText">暂无 DAG 数据</p>
+          </div>
+          <div id="zoomCtl">
+            <button id="zoomOut" title="缩小">−</button>
+            <span id="zoomPct">100%</span>
+            <button id="zoomIn" title="放大">+</button>
+            <button id="zoomFit" title="适应窗口">⊡</button>
+          </div>
+        </div>
+        <div id="legend"></div>
+      </div>
+
+      <div id="right">
+        <div class="card">
+          <h3>▤ 运行统计</h3>
+          <div id="stats">
+            <div id="nodeStats">节点: 0</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+              总计 <span id="statTotal">0</span> ·
+              运行 <span id="statRunning">0</span> ·
+              完成 <span id="statDone">0</span> ·
+              失败 <span id="statFailed">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>▦ 节点内部态 <span id="liveTag" style="color:var(--muted);font-weight:400;">(实时)</span></h3>
+          <div id="internal"></div>
+        </div>
+        <div class="card" id="detailsCard">
+          <h3 id="detailsToggle" style="cursor:pointer;user-select:none;" title="点开 / 收起">
+            <span id="detailsArrow">▸</span> ≋ 详情 (事件日志 · 回炉单 · 仲裁 · 预算)
+          </h3>
+          <div id="detailsBody" style="display:none;">
+            <div id="lists">
+              <div id="tickets"></div><div id="arbitrations"></div><div id="budget"></div>
+            </div>
+            <h3 style="margin-top:14px;">✎ 事件日志 (按执行顺序)</h3>
+            <div id="log"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="nodeDetail">
+      <h3>节点详情 <button id="closeDetail">×</button></h3>
+      <div id="nodeDetailContent"></div>
+    </div>
+
+    <div id="historicalWrapper">
+      <div id="historicalPanel">
+        <h4>历史运行快照</h4>
+        <div id="historicalList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── 配置 ── */
+/* 如直接 file:// 打开，请在此设置后端地址，例如 'http://127.0.0.1:8001' */
+const CONFIG = {
+  apiBase: '',        /* 空 = 同源；file:// 时须填完整地址 */
+  wsBase: '',         /* 空 = 同源；file:// 时须填完整地址，如 ws://127.0.0.1:8001 */
+  reconnectBaseMs: 1000,
+  reconnectMaxMs: 30000,
+};
+
+/* ── 状态 ── */
+let currentRunId = null;
+let nodesData = [];        /* DAG 节点 ID 列表 */
+let upMap = {};            /* node -> [parents] */
+let downMap = {};          /* node -> [children] */
+let statesMap = {};        /* node -> state */
+let rolesMap = {};         /* node -> role */
+let ticketsMap = {};       /* node -> ticket */
+let arbitrationsMap = {};  /* node -> arbitration */
+let budgetViewMap = {};    /* budget view key-values */
+let positions = {};        /* node -> {x, y} */
+let nodeRoles = {};        /* node -> role string */
+let ws = null;
+let reconnectTimer = null;
+let reconnectDelay = CONFIG.reconnectBaseMs;
+let isManualClose = false;
+let snapshotCache = {};    /* runId -> snapshot data */
+let transitionCount = 0;
+let isTerminal = false;
+/* 终态类状态 (状态机 8 态里的四个非活动态) — 快照缺 is_terminal 字段时据此派生 */
+const TERMINAL_STATE_SET = new Set(['done', 'verified', 'failed', 'skipped']);
+/* 2026-11-20: 自动 fit 门控 — 必须在 init() 之前声明 (applySnapshot 会调 maybeAutoFit,
+   let 有 TDZ, 声明放文件底部会 ReferenceError) */
+let zoomLevel = 1.0;
+let userZoomed = false;
+
+/* ── DOM ── */
+const $ = (id) => document.getElementById(id);
+const $connDot = $('connDot');
+const $connText = $('connText');
+const $runId = $('runId');
+const $runid = $('runId');
+const $nodeStats = $('nodeStats');
+const $statTotal = $('statTotal');
+const $statRunning = $('statRunning');
+const $statDone = $('statDone');
+const $statFailed = $('statFailed');
+const $runSelector = $('runSelector');
+const $historicalWrapper = $('historicalWrapper');
+const $historicalPanel = $('historicalPanel');
+const $historicalList = $('historicalList');
+const $dagSvg = $('dagSvg');
+const $emptyState = $('emptyState');
+const $emptyText = $('emptyText');
+const $nodeDetail = $('nodeDetail');
+const $nodeDetailContent = $('nodeDetailContent');
+const $dagCanvas = $('dagCanvas');
+const $stepInfo = $('stepInfo');
+const $legend = $('legend');
+const $log = $('log');
+const $stats = $('stats');
+const $internal = $('internal');
+const $tickets = $('tickets');
+const $arbitrations = $('arbitrations');
+const $budget = $('budget');
+/* 2026-11-20: 缩放/居中相关引用提到这里 — init() 阶段 applySnapshot 就会走
+   maybeAutoFit → zoomFitToView/applyZoom, 底部声明的 let/const 还在 TDZ 会炸 */
+const $zoomIn = $('zoomIn');
+const $zoomOut = $('zoomOut');
+const $zoomFit = $('zoomFit');
+const $zoomPct = $('zoomPct');
+const $dagCanvasInner = $('dag-canvas-inner');
+const $liveTag = $('liveTag');
+
+/* ── 工具 ── */
+function apiUrl(path) {
+  const base = CONFIG.apiBase || (location.protocol === 'file:' ? '' : location.origin);
+  return base + path;
+}
+function wsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = CONFIG.wsBase || (location.protocol === 'file:' ? '' : location.host);
+  const path = '/api/extensions/dag-state/ws';
+  const qs = currentRunId ? '?runId=' + encodeURIComponent(currentRunId) : '';
+  return (CONFIG.wsBase ? (location.protocol === 'https:' ? 'https:' : 'http:') + '//' + CONFIG.wsBase : proto + '//' + host) + path + qs;
+}
+
+/* ── API ── */
+async function fetchSnapshotList() {
+  try {
+    const res = await fetch(apiUrl('/api/extensions/dag-state/snapshots'), { cache: 'no-store' });
+    if (!res.ok) return { has_data: false, snapshots: [] };
+    return await res.json();
+  } catch (e) {
+    console.warn('[dag-monitor] snapshot list fetch failed:', e);
+    return { has_data: false, snapshots: [] };
+  }
+}
+
+async function fetchSnapshot(runId) {
+  if (snapshotCache[runId]) return snapshotCache[runId];
+  try {
+    const res = await fetch(apiUrl('/api/extensions/dag-state/snapshot/' + encodeURIComponent(runId)), { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    snapshotCache[runId] = data;
+    return data;
+  } catch (e) {
+    console.warn('[dag-monitor] snapshot fetch failed:', e);
+    return null;
+  }
+}
+
+/* ── 快照周期重拉兜底 (2026-11-20) ──
+   实时事件 WS 只活在其**本进程**的广播器里: 编排进程与 :8001 服务进程不是同一份
+   (或编排已结束后页面还开着) 时, WS 永远等不到新事件 — 页面停在打开时刻的快照。
+   orchestrator 每处理一个节点都落盘一次 dag_sm.json, 所以这里周期性重拉 REST 快照,
+   mtime 变了就全量应用。WS 正常增量时 mtime 不变, 重拉不重画 (成本 = 一个小 GET)。 */
+const _SNAPSHOT_POLL_MS = 5000;
+let _snapshotPollTimer = null;
+
+async function _pollSnapshotOnce() {
+  if (!currentRunId) return;
+  try {
+    const res = await fetch(apiUrl('/api/extensions/dag-state/snapshot/' + encodeURIComponent(currentRunId)), { cache: 'no-store' });
+    if (!res.ok) return;
+    const snap = await res.json();
+    if (!snap || !snap.mtime) return;
+    const cached = snapshotCache[currentRunId];
+    if (cached && cached.mtime === snap.mtime) return;
+    applySnapshot(snap);
+  } catch (e) { /* 服务暂不可达 — 等下一轮 */ }
+}
+
+function startSnapshotPolling() {
+  if (_snapshotPollTimer) return;
+  _snapshotPollTimer = setInterval(_pollSnapshotOnce, _SNAPSHOT_POLL_MS);
+  _pollSnapshotOnce();
+}
+
+/* ── WebSocket ── */
+function setConnected(connected) {
+  $connDot.className = 'status-dot ' + (connected ? 'status-connected' : 'status-disconnected');
+  $connText.textContent = connected ? '已连接' : '未连接';
+}
+
+function connectWebSocket() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+  isManualClose = false;
+  setConnected(false);
+  $connText.textContent = '连接中…';
+
+  const url = wsUrl();
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    reconnectDelay = CONFIG.reconnectBaseMs;
+    setConnected(true);
+    $connText.textContent = '已连接';
+    console.log('[dag-monitor] WS open:', url);
+    /* 2026-11-29: 重连/首帧 WS 接上的**瞬间**立即补拉一次当前 run 快照,
+       刷新顶栏统计/画布 — 否则要等 5s 周期轮询才跟上, 观感停在「已连接 /
+       节点:0」。_pollSnapshotOnce 内部有 mtime 去重 (无变化不重画), 此处补拉
+       零副作用; 快照尚不存在时静默空转, 下一轮周期再试。 */
+    if (currentRunId) _pollSnapshotOnce();
+  };
+
+  ws.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(evt.data);
+      if (msg.type === 'snapshot') {
+        applySnapshot(msg.data);
+      } else if (msg.type === 'event') {
+        applyEvent(msg.event);
+      }
+    } catch (e) {
+      console.warn('[dag-monitor] WS message parse failed:', e);
+    }
+  };
+
+  ws.onclose = () => {
+    setConnected(false);
+    $connText.textContent = '重连中…';
+    ws = null;
+    if (!isManualClose) {
+      reconnectTimer = setTimeout(connectWebSocket, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, CONFIG.reconnectMaxMs);
+    }
+  };
+
+  ws.onerror = () => {
+    console.warn('[dag-monitor] WS error');
+    ws.close();
+  };
+}
+
+function closeWebSocket() {
+  isManualClose = true;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (ws) { ws.close(); ws = null; }
+  setConnected(false);
+}
+
+/* ── 数据应用 ── */
+function applySnapshot(snap) {
+  if (!snap) return;
+  currentRunId = snap.run_id || currentRunId;
+  if (currentRunId) {
+    $runId.textContent = currentRunId;
+    $runId.title = currentRunId;
+    $runid.textContent = 'run: ' + currentRunId;
+  }
+
+  const data = snap.data || snap;
+  const dag = data.dag || {};
+  const rawNodes = dag.nodes || [];
+  const rawUp = dag.up || {};
+  const rawDown = dag.down || {};
+
+  nodesData = rawNodes;
+  upMap = {};
+  downMap = {};
+  rawNodes.forEach(n => {
+    upMap[n] = (rawUp[n] || []).filter(x => rawNodes.includes(x));
+    downMap[n] = (rawDown[n] || []).filter(x => rawNodes.includes(x));
+  });
+
+  statesMap = data.states || {};
+  rolesMap = data.roles || {};
+  ticketsMap = data.tickets || {};
+  arbitrationsMap = data.arbitrations || {};
+  budgetViewMap = data.budget_view || {};
+  transitionCount = data.transition_count || 0;
+  /* 快照带显式 is_terminal 以它为准; 缺字段时从 states 派生 (全在终态类 = 终态):
+     旧版落盘快照没写这个字段, 不派生页脚会永远卡「进行中」(用户现场)。 */
+  isTerminal = data.is_terminal !== undefined ? !!data.is_terminal
+    : (Object.keys(statesMap).length > 0
+       && Object.values(statesMap).every(s => TERMINAL_STATE_SET.has(s)));
+
+  snapshotCache[currentRunId] = snap;
+  computeLayout();
+  render();
+  updateStats();
+  renderInternal();
+  renderLists();
+  renderHistoricalIfNeeded();
+  maybeAutoFit();
+}
+
+/* 将单个节点动态加入已知集合（用于 WebSocket 增量事件先于快照的情况） */
+function ensureNode(nid, role) {
+  if (nodesData.includes(nid)) return;
+  nodesData.push(nid);
+  upMap[nid] = upMap[nid] || [];
+  downMap[nid] = downMap[nid] || [];
+  statesMap[nid] = statesMap[nid] || 'pending';
+  rolesMap[nid] = role || 'executor';
+  computeLayout();
+  render();
+  updateStats();
+  renderInternal();
+  renderLists();
+}
+
+function applyEvent(evt) {
+  if (!evt) return;
+  const nid = evt.node_id;
+  const kind = (evt.kind || '').toLowerCase();
+
+  /* 如果节点尚未在已知集合中，先动态注册 */
+  if (nid && !statesMap[nid]) {
+    ensureNode(nid, evt.payload && evt.payload.role);
+  }
+
+  /* 根据事件类型推断新状态 */
+  let newState = statesMap[nid];
+  if (kind.includes('node_done') || kind === 'done') newState = 'done';
+  else if (kind.includes('verified')) newState = 'verified';
+  else if (kind.includes('node_failed') || kind.includes('failed')) newState = 'failed';
+  else if (kind.includes('checker_fail')) newState = 'needs_rework';
+  else if (kind.includes('running') || kind.includes('start')) newState = 'running';
+  else if (kind.includes('ready')) newState = 'ready';
+  else if (kind.includes('queued')) newState = 'queued';
+  else if (kind.includes('skipped')) newState = 'skipped';
+  else if (kind.includes('rework')) newState = 'needs_rework';
+  /* 2026-11-29: standby 语义 (state_machine EV_AWAIT_PEERS/EV_PEER_MESSAGE):
+     await_peers → 进 AWAITING_PEER(standby 等对等); peer_message → 唤醒回 READY。
+     旧实现漏这两条 → 对等唤醒事件在页面里不更新状态。 */
+  else if (kind.includes('await_peers')) newState = 'awaiting_peer';
+  else if (kind.includes('peer_message')) newState = 'ready';
+
+  if (nid && newState) {
+    statesMap[nid] = newState;
+    flashNode(nid);
+  }
+
+  /* 更新节点角色（如有） */
+  if (nid && evt.payload && evt.payload.role) {
+    rolesMap[nid] = evt.payload.role;
+  }
+
+  /* 更新回炉单 / 仲裁 / 预算 */
+  if (evt.payload) {
+    if (evt.payload.ticket) ticketsMap[nid] = evt.payload.ticket;
+    if (evt.payload.arbitration) arbitrationsMap[nid] = evt.payload.arbitration;
+    if (evt.payload.budget_view) budgetViewMap = Object.assign({}, budgetViewMap, evt.payload.budget_view);
+  }
+
+  updateNodeVisual(nid);
+  updateStats();
+  renderInternal();
+  renderLists();
+
+  if (evt.log) logLine(evt.log);
+}
+
+/* ── 布局（拓扑分层，参考 demo）── */
+function computeLayout() {
+  const nodeSet = new Set(nodesData);
+  const inDegree = {};
+  const layer = {};
+
+  nodesData.forEach(n => {
+    inDegree[n] = (upMap[n] || []).filter(x => nodeSet.has(x)).length;
+    layer[n] = 0;
+  });
+
+  /* BFS 拓扑分层 */
+  const queue = nodesData.filter(n => inDegree[n] === 0);
+  const order = [];
+  while (queue.length) {
+    const n = queue.shift();
+    order.push(n);
+    (downMap[n] || []).forEach(child => {
+      if (!nodeSet.has(child)) return;
+      layer[child] = Math.max(layer[child], layer[n] + 1);
+      if (--inDegree[child] === 0) queue.push(child);
+    });
+  }
+
+  /* 环形依赖兜底 */
+  const maxLayerProcessed = Math.max(...order.map(n => layer[n]), 0);
+  nodesData.forEach(n => {
+    if (!order.includes(n)) layer[n] = maxLayerProcessed + 1;
+  });
+
+  const maxLayer = Math.max(...nodesData.map(n => layer[n]), 0);
+  const layerCount = maxLayer + 1;
+
+  /* 按层分组 */
+  const layerNodes = {};
+  nodesData.forEach(n => {
+    const l = layer[n];
+    if (!layerNodes[l]) layerNodes[l] = [];
+    layerNodes[l].push(n);
+  });
+
+  const LAYER_W = 360;
+  const NODE_H = 130;
+  const NODE_W = 300;
+  positions = {};
+
+  const nonEmptyLayers = Object.keys(layerNodes).length;
+  const isSingleLayer = nonEmptyLayers === 1;
+
+  if (isSingleLayer) {
+    /* 没有依赖信息（或全部并行）：节点水平分布，避免挤在左侧边缘 */
+    nodesData.forEach((n, i) => {
+      positions[n] = {
+        x: i * NODE_W + 80,
+        y: 80,
+      };
+    });
+  } else {
+    /* 有拓扑层级：X 轴为层，Y 轴为同层内节点 */
+    Object.keys(layerNodes).forEach(l => {
+      const ns = layerNodes[l];
+      ns.forEach((n, i) => {
+        positions[n] = {
+          x: parseInt(l) * LAYER_W + 80,
+          y: i * NODE_H + 80,
+        };
+      });
+    });
+  }
+
+  return { layerCount, maxLayer };
+}
+
+function svgSize() {
+  if (!nodesData.length) return { w: 800, h: 600 };
+  const maxX = Math.max(...Object.values(positions).map(p => p.x), 0);
+  const maxY = Math.max(...Object.values(positions).map(p => p.y), 0);
+  return { w: maxX + 320, h: maxY + 160 };
+}
+
+/* ── 渲染 ── */
+function render() {
+  if (!nodesData.length) {
+    $dagSvg.innerHTML = '';
+    $emptyState.style.display = 'flex';
+    /* 可滚动的是 inner (overflow:auto 在它身上), 不是卡片本身 */
+    $dagCanvasInner.scrollLeft = 0;
+    $dagCanvasInner.scrollTop = 0;
+    return;
+  }
+  $emptyState.style.display = 'none';
+
+  const { w, h } = svgSize();
+  $dagSvg.setAttribute('width', w);
+  $dagSvg.setAttribute('height', h);
+  $dagSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+  /* 先画边（在节点下方） */
+  $dagSvg.innerHTML = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#45639a"/></marker></defs><g id="edges"></g><g id="nodes"></g>';
+
+  nodesData.forEach(child => {
+    (upMap[child] || []).forEach(parent => {
+      if (!positions[parent] || !positions[child]) return;
+      drawEdge(parent, child);
+    });
+  });
+
+  /* 再画节点 */
+  nodesData.forEach(n => {
+    if (!positions[n]) return;
+    drawNode(n);
+  });
+
+  /* 自动适应缩放 — 必须走 userZoomed 门控 (maybeAutoFit):
+     render() 每次快照更新都会跑 (5s 轮询命中磁盘新 mtime / 切 run),
+     裸调强制重 fit 的函数 (其内部会置 userZoomed=false) 会把用户
+     手动放大/缩小的视角在下次数据更新时抢走。
+     切 run 的重新 fit 由 loadRun 置 userZoomed=false 保证, 不靠这里。 */
+  maybeAutoFit();
+}
+
+const BOX_W = 120, BOX_H = 72, HW = BOX_W/2, HH = BOX_H/2;
+const COLORS = {
+  pending: '#3a4356', ready: '#4da3ff', running: '#22c3a6',
+  awaiting: '#b06bff', awaiting_peer: '#b06bff',  /* 状态机真实值 (state_machine.AWAITING_PEER); 保留 awaiting 兜底 */
+  needs_rework: '#ff9f43', queued: '#f7c948',
+  done: '#2ecc71', verified: '#0f9d58', failed: '#ff5b5b', skipped: '#5b6472',
+};
+const ST_TXT = {
+  pending: 'PENDING', ready: 'READY', running: 'RUNNING', awaiting: 'AWAIT',
+  awaiting_peer: 'AWAIT_PEER',  /* 状态机真实值; 保留 awaiting 兜底 */
+  needs_rework: 'REWORK', queued: 'QUEUED', done: 'DONE', verified: 'VERIFIED',
+  failed: 'FAILED', skipped: 'SKIP',
+};
+const ROLE_ZH = { executor: '执行者', coordinator: '协调者', await_decision: '等表决', arbitrating: '仲裁中' };
+
+function orthoPath(A, B) {
+  const ax = A.x + HW, ay = A.y, bx = B.x - HW, by = B.y;
+  const mx = (ax + bx) / 2;
+  return `M ${ax} ${ay} H ${mx} V ${by} H ${bx}`;
+}
+
+function drawNode(n) {
+  const p = positions[n];
+  const state = statesMap[n] || 'pending';
+  const role = rolesMap[n] || 'executor';
+  /* 2026-11-29: classList.add 不接受含空格的复合 token（旧 'node running'
+     在 running 节点上抛 InvalidCharacterError → 中断整个 render()，后面节点全没画）。
+     拆成两次单 token add。 */
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.classList.add('node');
+  if (state === 'running') g.classList.add('running');
+  g.setAttribute('data-node', n);
+  g.setAttribute('transform', `translate(${p.x} ${p.y})`);
+  g.style.cursor = 'pointer';
+  g.onclick = (e) => { e.stopPropagation(); showNodeDetail(n); };
+
+  const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  r.setAttribute('x', -HW); r.setAttribute('y', -HH);
+  r.setAttribute('width', BOX_W); r.setAttribute('height', BOX_H); r.setAttribute('rx', 10);
+  r.setAttribute('fill', COLORS[state]); r.setAttribute('stroke', '#0b1322'); r.setAttribute('stroke-width', '3');
+  r.id = n + '_c'; g.appendChild(r);
+
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', 0); t.setAttribute('y', -14); t.setAttribute('text-anchor', 'middle');
+  t.classList.add('node-title'); t.textContent = n.length > 16 ? n.slice(0, 14) + '…' : n;
+  g.appendChild(t);
+
+  const st = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  st.setAttribute('x', 0); st.setAttribute('y', 6); st.setAttribute('text-anchor', 'middle');
+  st.classList.add('node-st'); st.textContent = ST_TXT[state] || state; st.id = n + '_st'; g.appendChild(st);
+
+  const rt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  rt.setAttribute('x', 0); rt.setAttribute('y', 26); rt.setAttribute('text-anchor', 'middle');
+  rt.classList.add('role-tag'); rt.textContent = ROLE_ZH[role] || role; rt.id = n + '_r'; g.appendChild(rt);
+
+  $dagSvg.querySelector('#nodes').appendChild(g);
+}
+
+function drawEdge(parent, child) {
+  const pp = positions[parent];
+  const cp = positions[child];
+  if (!pp || !cp) return;
+
+  const ax = pp.x + HW, ay = pp.y;
+  const bx = cp.x - HW, by = cp.y;
+  const mx = (ax + bx) / 2;
+  const d = `M ${ax} ${ay} H ${mx} V ${by} H ${bx}`;
+
+  const targetState = statesMap[child] || 'pending';
+  let cls = 'edge';
+  if (targetState === 'done' || targetState === 'verified') cls += ' done';
+  if (targetState === 'ready' && (statesMap[parent] === 'done' || statesMap[parent] === 'verified')) cls += ' flow';
+  else if (targetState === 'failed') cls += ''; /* keep default */
+  else if (targetState === 'running') cls += ''; /* keep default */
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('stroke', '#2b3854');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('marker-end', 'url(#arr)');
+  path.className = cls;
+  path.dataset.a = parent; path.dataset.b = child;
+  $dagSvg.querySelector('#edges').appendChild(path);
+}
+
+function updateNodeVisual(n) {
+  const g = $dagSvg.querySelector('[data-node="' + CSS.escape(n) + '"]');
+  if (!g) return;
+  const state = statesMap[n] || 'pending';
+  g.className = 'node' + (state === 'running' ? ' running' : '');
+  g.classList.toggle('flash', false);
+
+  const r = g.querySelector('rect');
+  if (r) {
+    r.setAttribute('fill', COLORS[state]);
+  }
+  const stEl = g.querySelector('.node-st');
+  if (stEl) stEl.textContent = ST_TXT[state] || state;
+
+  /* 更新相关边 */
+  const edges = $dagSvg.querySelectorAll('.edge');
+  edges.forEach(e => {
+    const key = e.getAttribute('data-edge') || (e.dataset.a + '->' + e.dataset.b);
+    if (!key) return;
+    const [src, dst] = key.split('->');
+    if (src === n || dst === n) {
+      const targetState = statesMap[dst] || 'pending';
+      let cls = 'edge';
+      if (targetState === 'done' || targetState === 'verified') cls += ' done';
+      if (targetState === 'ready' && (statesMap[src] === 'done' || statesMap[src] === 'verified')) cls += ' flow';
+      e.className = cls;
+    }
+  });
+}
+
+function flashNode(n) {
+  const g = $dagSvg.querySelector('[data-node="' + CSS.escape(n) + '"]');
+  if (!g) return;
+  g.classList.add('flash');
+  setTimeout(() => g.classList.remove('flash'), 260);
+}
+
+function refreshEdges() {
+  for (const [a, b] of Object.entries(downMap)) {
+    /* handled per-edge in updateNodeVisual */
+  }
+}
+
+/* ── 统计 ── */
+function updateStats() {
+  const total = nodesData.length;
+  let running = 0, done = 0, failed = 0;
+  nodesData.forEach(n => {
+    const s = statesMap[n] || 'pending';
+    if (s === 'running') running++;
+    else if (s === 'done' || s === 'verified') done++;
+    else if (s === 'failed') failed++;
+  });
+  $statTotal.textContent = total;
+  $statRunning.textContent = running + ' 运行中';
+  $statDone.textContent = done + ' 已完成';
+  $statFailed.textContent = failed + ' 失败';
+  $nodeStats.textContent = '节点: ' + total; /* 左上角静态标签, 旧版从未更新过 (2026-11-20 修) */
+
+  const allDone = nodesData.every(n => ['done','verified','failed','skipped'].includes(statesMap[n] || 'pending'));
+  $stepInfo.textContent = `迁移 ${transitionCount} · ${isTerminal ? '终态 ✓' : '进行中'}`;
+}
+
+function renderInternal() {
+  const rows = nodesData.map(id => `
+    <tr>
+      <td><b>${escapeHtml(id)}</b></td>
+      <td><span class="st" style="background:${COLORS[statesMap[id] || 'pending']}">${ST_TXT[statesMap[id] || 'pending']}</span></td>
+      <td>${ROLE_ZH[rolesMap[id]] || '—'}</td>
+      <td>${Object.keys(ticketsMap).includes(id) ? ticketsMap[id].budget_left ?? '–' : '–'}</td>
+    </tr>`).join("");
+  $internal.innerHTML = `<table><thead><tr><th>节点</th><th>状态</th><th>协作角色</th><th>回炉预算</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderLists() {
+  const t = Object.keys(ticketsMap).map(id => {
+    const tk = ticketsMap[id];
+    return `<div>🔧 回炉单 · ${escapeHtml(id)}<br>
+      <span class="t">class:</span> ${tk.failure_class} ·
+      <span class="t">strategy:</span> ${tk.strategy} ·
+      <span class="t">budget_left:</span> ${tk.budget_left}<br>
+      <span class="t">reason:</span> ${tk.reason}</div>`;
+  }).join("");
+  $tickets.innerHTML = t ? `<div style="border:none;padding:0;color:var(--muted);font-size:11px;">▸ 挂起回炉单</div>` + t : "";
+
+  const a = Object.keys(arbitrationsMap).map(id => {
+    const v = arbitrationsMap[id];
+    return `<div>⚖ 仲裁 · ${escapeHtml(id)}<br><span class="a">decision:</span> ${v.decision} · <span class="a">source:</span> ${v.source || "—"}</div>`;
+  }).join("");
+  $arbitrations.innerHTML = a ? `<div style="border:none;padding:0;color:var(--muted);font-size:11px;">▸ 裁决台账</div>` + a : "";
+
+  const bvKeys = Object.keys(budgetViewMap);
+  $budget.innerHTML = bvKeys.length
+    ? `<div style="border:none;padding:0;color:var(--muted);font-size:11px;">▸ 预算视图</div>
+       <div>💳 ${bvKeys.map(k => `${k}=<b>${budgetViewMap[k]}</b>`).join(" · ")}</div>`
+    : "";
+}
+
+function logLine(msg, noop) {
+  const el = document.createElement("div");
+  el.className = "ln" + (noop ? "" : " hi");
+  el.textContent = (noop ? "  " : "▸ ") + msg;
+  $log.appendChild(el);
+  $log.scrollTop = $log.scrollHeight;
+}
+
+/* ── 节点详情 ── */
+function showNodeDetail(n) {
+  const state = statesMap[n] || 'pending';
+  const role = rolesMap[n] || '—';
+  const ups = (upMap[n] || []).join(', ') || '—';
+  const downs = (downMap[n] || []).join(', ') || '—';
+
+  let html = '';
+  html += '<div class="detail-section"><div class="detail-section-title">基本信息</div>';
+  html += '<div class="detail-row"><span class="detail-label">节点 ID</span><span class="detail-value">' + escapeHtml(n) + '</span></div>';
+  html += '<div class="detail-row"><span class="detail-label">状态</span><span class="detail-value st-' + state + '">' + escapeHtml(state) + '</span></div>';
+  html += '<div class="detail-row"><span class="detail-label">角色</span><span class="detail-value">' + escapeHtml(role) + '</span></div>';
+  html += '</div>';
+
+  html += '<div class="detail-section"><div class="detail-section-title">依赖关系</div>';
+  html += '<div class="detail-row"><span class="detail-label">上游</span><span class="detail-value">' + escapeHtml(ups) + '</span></div>';
+  html += '<div class="detail-row"><span class="detail-label">下游</span><span class="detail-value">' + escapeHtml(downs) + '</span></div>';
+  html += '</div>';
+
+  $nodeDetailContent.innerHTML = html;
+  $nodeDetail.classList.add('open');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* ── 历史运行 ── */
+async function renderHistoricalIfNeeded() {
+  if (currentRunId) {
+    $historicalWrapper.style.display = 'none';
+    $historicalPanel.classList.remove('shown');
+    return;
+  }
+  const list = await fetchSnapshotList();
+  $historicalWrapper.style.display = list.has_data ? 'block' : 'none';
+  if (!list.has_data) {
+    $historicalPanel.classList.remove('shown');
+    return;
+  }
+
+  $runSelector.innerHTML = '';
+  $historicalList.innerHTML = '';
+  (list.snapshots || []).forEach(snap => {
+    const opt = document.createElement('option');
+    opt.value = snap.run_id;
+    opt.textContent = snap.run_id + ' (' + snap.mtime + ')';
+    $runSelector.appendChild(opt);
+
+    const item = document.createElement('div');
+    item.className = 'historical-item';
+    item.innerHTML =
+      '<span class="historical-runid">' + escapeHtml(snap.run_id) + '</span>' +
+      '<span class="historical-mtime">' + snap.mtime + '</span>' +
+      '<span class="historical-terminal">●</span>';
+    item.onclick = () => {
+      document.querySelectorAll('.historical-item').forEach(x => x.classList.remove('selected'));
+      item.classList.add('selected');
+      $runSelector.value = snap.run_id;
+      loadRun(snap.run_id);
+    };
+    $historicalList.appendChild(item);
+  });
+
+  $runSelector.onchange = () => {
+    loadRun($runSelector.value);
+  };
+
+  $historicalPanel.classList.add('shown');
+  if (list.snapshots && list.snapshots.length) {
+    loadRun(list.snapshots[0].run_id);
+  }
+}
+
+async function loadRun(runId) {
+  $runId.textContent = runId;
+  $runId.title = runId;
+  $runid.textContent = 'run: ' + runId;
+  currentRunId = runId;
+  userZoomed = false; /* 切 run = 重新 fit 新图的视角 */
+  closeWebSocket();
+  const snap = await fetchSnapshot(runId);
+  if (snap) {
+    applySnapshot(snap);
+    connectWebSocket();
+  } else {
+    $emptyState.style.display = 'flex';
+    $emptyText.textContent = '无法加载运行 ' + escapeHtml(runId);
+  }
+}
+
+/* ── URL 参数 ── */
+function parseRunIdFromUrl() {
+  const m = location.search.match(/[?&]runId=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/* ── 初始化 ── */
+async function init() {
+  const urlRunId = parseRunIdFromUrl();
+
+  if (urlRunId) {
+    $runId.textContent = urlRunId;
+    $runId.title = urlRunId;
+    $runid.textContent = 'run: ' + urlRunId;
+    currentRunId = urlRunId;
+    const snap = await fetchSnapshot(urlRunId);
+    if (snap) {
+      applySnapshot(snap);
+      connectWebSocket();
+    } else {
+      /* 快照尚未落盘 / 服务刚拉起（页面在 B7 建机后秒开）：给等待提示而非
+         永久空白首帧（节点:0 观感=没数据，用户 2026-11-28 现场）。仍建立
+         WebSocket 连接接收实时事件；init 末尾无条件启动的 5s 快照轮询会在
+         服务恢复/快照落盘后自动填充，无需刷新。 */
+      $emptyState.style.display = 'flex';
+      $emptyText.textContent = '正在等待运行 ' + escapeHtml(urlRunId) +
+        ' 的快照落盘 / 服务连接…（页面会自动刷新，无需手动重载）';
+      connectWebSocket();
+    }
+  } else {
+    $runId.textContent = '—';
+    $runid.textContent = 'run: —';
+    await renderHistoricalIfNeeded();
+  }
+
+  /* 点击画布空白处关闭详情 */
+  $dagCanvas.onclick = () => {
+    $nodeDetail.classList.remove('open');
+  };
+
+  /* 快照轮询兜底: currentRunId 为空时空转, loadRun/历史面板切 run 后自动跟上 */
+  startSnapshotPolling();
+}
+
+init();
+
+/* ── 缩放控制 (2026-11-20 重做) ── */
+/* 缩放不再用 transform scale: transform 不影响布局盒子 — 缩小后残留原始尺寸的
+   幻影滚动区, 图钉在左上角、下方一大坨死空白 (用户现场根因)。
+   改为把缩放后的 CSS 尺寸直接写给 svg, 容器 flex + margin:auto 居中:
+   小于视口 → 水平垂直居中; 大于视口 → 左上锚定 + 正常滚动。 */
+function applyZoom() {
+  const s = zoomLevel;
+  const { w, h } = svgSize();
+  $dagSvg.style.width = (w * s) + 'px';
+  $dagSvg.style.height = (h * s) + 'px';
+  $zoomPct.textContent = Math.round(s * 100) + '%';
+}
+function zoomFitToView() {
+  const innerW = $dagCanvasInner.clientWidth;
+  const innerH = $dagCanvasInner.clientHeight;
+  const { w, h } = svgSize();
+  if (!w || !h || innerW <= 0 || innerH <= 0) return;
+  const s = Math.min(innerW / w, innerH / h, 2.0);
+  zoomLevel = Math.max(s, 0.2);
+  userZoomed = false;
+  applyZoom();
+}
+/* 数据到达时自动 fit: 图是主角 — 用户没手动缩放过就一直保持"填满窗口" */
+function maybeAutoFit() { if (!userZoomed) zoomFitToView(); }
+$zoomIn && ($zoomIn.onclick = () => { userZoomed = true; zoomLevel = Math.min(zoomLevel + 0.2, 3.0); applyZoom(); });
+$zoomOut && ($zoomOut.onclick = () => { userZoomed = true; zoomLevel = Math.max(zoomLevel - 0.2, 0.2); applyZoom(); });
+$zoomFit && ($zoomFit.onclick = zoomFitToView);
+window.addEventListener('resize', () => { if ($dagCanvasInner && $dagSvg) maybeAutoFit(); });
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); userZoomed = true; zoomLevel = Math.min(zoomLevel + 0.2, 3.0); applyZoom(); }
+    else if (e.key === '-') { e.preventDefault(); userZoomed = true; zoomLevel = Math.max(zoomLevel - 0.2, 0.2); applyZoom(); }
+    else if (e.key === '0') { e.preventDefault(); zoomFitToView(); }
+  }
+});
+applyZoom();
+
+/* 右栏「详情」卡 (2026-11-20): 事件日志/回炉单/仲裁/预算默认收起,
+   右栏只留小块的「运行统计 + 当前节点状态」 */
+const $detailsToggle = $('detailsToggle');
+const $detailsBody = $('detailsBody');
+const $detailsArrow = $('detailsArrow');
+$detailsToggle.onclick = () => {
+  const open = $detailsBody.style.display === 'none';
+  $detailsBody.style.display = open ? 'block' : 'none';
+  $detailsArrow.textContent = open ? '▾' : '▸';
+};
+
+/* 页面卸载时断开 WebSocket */
+window.addEventListener('beforeunload', () => closeWebSocket());
+
+/* 图例 */
+(function legend() {
+  const L = [
+    ['pending', '待命 pending'], ['ready', '就绪 ready'], ['running', '运行 running'],
+    /* 2026-11-29: 键改真实状态机值 awaiting_peer (旧 awaiting 永不命中, 色块渲染成 undefined 透明) */
+    ['awaiting_peer', '等对等 awaiting_peer'], ['needs_rework', '回炉 needs_rework'], ['queued', '排预算 queued'],
+    ['done', '完成 done'], ['verified', '已验证 verified'], ['failed', '失败 failed'], ['skipped', '级联跳过 skipped']
+  ];
+  $legend.innerHTML = L.map(([k, t]) => `<span><span class="sw" style="background:${COLORS[k]}"></span>${t}</span>`).join("");
+})();
+
+</script>
+</body>
+</html>

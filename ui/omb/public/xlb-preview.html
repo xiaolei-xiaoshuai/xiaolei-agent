@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>小雷版 · 扩展广场（设计样张 v1）</title>
+<style>
+/* ── OMB 美观哲学移植（/Users/Admin/Desktop/OpenMausBot src/styles.css）：
+      分层实色（#070707→#111→#191→#262→#2f2f 层深，hairline #333）替代玻璃；
+      Inter 字体；accent 克制（#1084fe 只给选中/焦点）；spring 缓动
+      cubic-bezier(.22,1,.36,1)；三皮 midnight/atelier/daylight（token 全量官方表）。
+      语义色（badge/节点状态）一律从皮 token 派生（color-mix），换皮自动跟走。── */
+/* xlb-skins-sync:begin
+ * 本块由 scripts/sync-xlb-preview.mjs 生成——勿手改；styles.css 改皮后跑
+ * node scripts/sync-xlb-preview.mjs（prebuild --check 会在漂移时挡构建） */
+:root{ /* midnight · 默认皮（sync 自 [data-skin=midnight]） */
+  --bg:#070707; --bg2:#111111; --inset:#191919;
+  --card:#262626; --card-hover:#3d3d3d; --control:#2f2f2f;
+  --hairline:#333333;
+  --ink:#fcfcfc; --ink2:#fcfcfc99; --ink3:#fcfcfc90;
+  --accent:#1084fe; --accent-border:#459ffe; --accent-text:#7fc0ff; --accent-ink:#ffffff;
+  --ok:#38d591; --warn:#ff9800; --danger:#ff5667; --info:#7fc0ff;
+  --radius:0.5rem; --spring:cubic-bezier(.22,1,.36,1);
+}
+[data-skin="atelier"]{
+  --bg:#f5f1eb; --bg2:#fbf8f2; --inset:#f5f1eb;
+  --card:#ffffff; --card-hover:#f2e9dc; --control:#ece4d6;
+  --hairline:#c8bda8;
+  --ink:#1a1a18; --ink2:#6b6559; --ink3:#6d685c;
+  --accent:#a05f25; --accent-border:#b06a2c; --accent-text:#96551f; --accent-ink:#ffffff;
+  --ok:#3f6b47; --warn:#7a5f31; --danger:#a33a32; --info:#96551f;
+  --radius:6px;
+}
+[data-skin="foundry"]{
+  --bg:#100e0b; --bg2:#171410; --inset:#0b0a08;
+  --card:#1e1a14; --card-hover:#322b21; --control:#262019;
+  --hairline:#3d3529;
+  --ink:#f4efe4; --ink2:#b0a696; --ink3:#9c9384;
+  --accent:#d99a3e; --accent-border:#e8b25e; --accent-text:#e0a44c; --accent-ink:#1c150c;
+  --ok:#57b078; --warn:#dfa441; --danger:#e0685e; --info:#e0a44c;
+  --radius:4px;
+}
+[data-skin="lagoon"]{
+  --bg:#dfeceb; --bg2:#ecf4f3; --inset:#d5e8e5;
+  --card:#ffffff; --card-hover:#cfe4e1; --control:#c3dcd9;
+  --hairline:#aebfbd;
+  --ink:#14201f; --ink2:#4d5c5b; --ink3:#566564;
+  --accent:#11736d; --accent-border:#14807a; --accent-text:#0d5f5a; --accent-ink:#ffffff;
+  --ok:#2f6b4f; --warn:#7a5a2a; --danger:#a8382f; --info:#0d5f5a;
+  --radius:8px;
+}
+[data-skin="graphite"]{
+  --bg:#111214; --bg2:#181a1d; --inset:#0d0e10;
+  --card:#22252a; --card-hover:#353941; --control:#2a2d32;
+  --hairline:#3b4048;
+  --ink:#f2f4f7; --ink2:#b3b8c2; --ink3:#9fa4ad;
+  --accent:#4f75a2; --accent-border:#698fbb; --accent-text:#8fb4df; --accent-ink:#ffffff;
+  --ok:#63b58a; --warn:#d3a150; --danger:#dd6b73; --info:#8fb4df;
+  --radius:6px;
+}
+[data-skin="linen"]{
+  --bg:#eceff3; --bg2:#f5f6f8; --inset:#e6e9ee;
+  --card:#ffffff; --card-hover:#e1e6ed; --control:#d3d9e1;
+  --hairline:#b4bbc5;
+  --ink:#1d2229; --ink2:#59616c; --ink3:#5f6671;
+  --accent:#355f8a; --accent-border:#4978a6; --accent-text:#2c5680; --accent-ink:#ffffff;
+  --ok:#2f704f; --warn:#765b2b; --danger:#a83d48; --info:#2c5680;
+  --radius:8px;
+}
+[data-skin="dusk"]{
+  --bg:#121014; --bg2:#19161c; --inset:#0d0b0f;
+  --card:#231f27; --card-hover:#37303d; --control:#2b2630;
+  --hairline:#403847;
+  --ink:#f4eff6; --ink2:#b9afbd; --ink3:#a199a5;
+  --accent:#765683; --accent-border:#9670a3; --accent-text:#c49bd2; --accent-ink:#ffffff;
+  --ok:#6fad83; --warn:#d0a35d; --danger:#db727a; --info:#c49bd2;
+  --radius:8px;
+}
+[data-skin="daylight"]{
+  --bg:#fcfcfc; --bg2:#f7f7f7; --inset:#e6e6e6;
+  --card:#eeeeee; --card-hover:#d7d7d7; --control:#dedede;
+  --hairline:#d0d0d0;
+  --ink:#0d0d0d; --ink2:#575757; --ink3:#5c5c5c;
+  --accent:#0b62c4; --accent-border:#1084fe; --accent-text:#0b5cb8; --accent-ink:#ffffff;
+  --ok:#1f7a4d; --warn:#8a5a00; --danger:#c02b3a; --info:#0b5cb8;
+  --radius:8px;
+}
+[data-skin="meadow"]{
+  --bg:#fbfdfb; --bg2:#f6f8f6; --inset:#e7ece8;
+  --card:#f1f5f2; --card-hover:#d6efdf; --control:#dce3de;
+  --hairline:#c9d3cc;
+  --ink:#0f1a13; --ink2:#4d5a52; --ink3:#4f5c54;
+  --accent:#1a7a48; --accent-border:#1f8a52; --accent-text:#176b3f; --accent-ink:#ffffff;
+  --ok:#1a7a48; --warn:#8a5a00; --danger:#c02b3a; --info:#176b3f;
+  --radius:10px;
+}
+[data-skin="aurora"]{
+  --bg:#0a0f0c; --bg2:#0e1410; --inset:#0c110e;
+  --card:#141c17; --card-hover:#1f2b23; --control:#223028;
+  --hairline:#2a3a30;
+  --ink:#ecf3ee; --ink2:#a3b3a8; --ink3:#86998d;
+  --accent:#3ecf8e; --accent-border:#5fe0a5; --accent-text:#8beebb; --accent-ink:#04150d;
+  --ok:#3ecf8e; --warn:#f5a524; --danger:#ff6b7a; --info:#8beebb;
+  --radius:10px;
+}
+/* xlb-skins-sync:end */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:13px/1.55 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Noto Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.app{display:flex;height:100vh;overflow:hidden}
+/* 左侧图标轨（panel 层 + hairline 分割，非玻璃） */
+.rail{width:56px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;
+  background:var(--bg2);border-right:1px solid var(--hairline)}
+.rail .logo{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;margin-bottom:10px;
+  background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:14px}
+.rail .nav{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--ink3);
+  border:1px solid transparent;transition:background .15s,color .15s}
+.rail .nav:hover{background:var(--card);color:var(--ink)}
+.rail .nav.on{background:var(--accent);color:var(--accent-ink);border-color:transparent;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.rail .nav.dis{opacity:.35;cursor:not-allowed}
+.rail svg{width:17px;height:17px}
+.rail .tip{display:none;font-size:10px;color:var(--ink3);margin-top:2px;white-space:nowrap;position:absolute;left:52px;
+  background:var(--inset);border:1px solid var(--hairline);padding:2px 7px;border-radius:6px;z-index:5}
+.rail .nav:hover .tip{display:block}
+/* 主区 */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--hairline);
+  background:var(--bg2)}
+.topbar h1{font-size:14px;font-weight:650;margin:0;letter-spacing:.2px}
+.topbar .sub{color:var(--ink3);font-size:11px}
+.topbar .grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11.5px;
+  background:var(--control);border:1px solid var(--hairline);color:var(--ink2);cursor:pointer;
+  transition:background .15s,color .15s,border-color .15s}
+.pill:hover{background:var(--card-hover);color:var(--ink);border-color:color-mix(in srgb,var(--accent) 35%,var(--hairline))}
+.pill.accent{background:var(--accent);border-color:var(--accent-border);color:var(--accent-ink);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot.off{background:var(--ink3)}
+.view{flex:1;overflow:auto;padding:20px 22px 40px}
+.view h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;font-weight:700}
+.view .meta{color:var(--ink3);font-size:11.5px;margin-bottom:14px}
+/* 卡片：实色 card 层 + 1px hairline（hover 亮一档）—— 玻璃全部拿掉 */
+.card{background:var(--card);border:1px solid var(--hairline);border-radius:var(--radius);padding:14px 16px;
+  transition:border-color .15s var(--spring),background .15s;animation:panel-in .24s var(--spring) both}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--hairline))}
+@keyframes panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:12px}
+.grid.c4{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.grid.c3{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.row{display:flex;align-items:center;gap:9px}
+.sp{flex:1}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
+  border:1px solid var(--hairline);color:var(--ink2);background:var(--card);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.badge.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.badge.err{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.badge.info{color:var(--info);border-color:color-mix(in srgb,var(--info) 40%,transparent);background:color-mix(in srgb,var(--info) 12%,transparent)}
+.badge.acc{color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+/* 浅皮上 accent-text 太淡 → 用 accent 原色（atelier/daylight/lagoon/linen/meadow） */
+[data-skin="atelier"] .badge.acc,[data-skin="daylight"] .badge.acc,
+[data-skin="lagoon"] .badge.acc,[data-skin="linen"] .badge.acc,[data-skin="meadow"] .badge.acc{color:var(--accent)}
+.h{font-size:13px;font-weight:650;margin:0}
+.s{font-size:11.5px;color:var(--ink2);margin:3px 0 0}
+.k{font-size:10.5px;color:var(--ink3)}
+input[type=search]{background:var(--inset);border:1px solid var(--hairline);border-radius:999px;padding:7px 14px;
+  color:var(--ink);font-size:12.5px;outline:none;min-width:200px;transition:border-color .15s}
+input[type=search]:focus{border-color:var(--accent)}
+.searchbox{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+/* stat */
+.stat{min-width:150px;flex:1}
+.stat .v{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+/* 表格风格行 */
+.trow{padding:9px 12px;border-radius:8px;background:var(--card);border:1px solid var(--hairline);cursor:pointer;
+  transition:background .15s,border-color .15s}
+.trow:hover{background:var(--card-hover);border-color:color-mix(in srgb,var(--accent) 30%,var(--hairline))}
+/* DAG：inset 层底板 */
+.dagwrap{position:relative;background:var(--inset);border:1px solid var(--hairline);border-radius:var(--radius);
+  height:420px;overflow:hidden}
+.dagnode{position:absolute;width:150px;background:var(--card);border:1px solid var(--hairline);border-radius:8px;
+  padding:9px 11px;cursor:pointer;transition:background .15s var(--spring),border-color .15s}
+.dagnode:hover{background:var(--card-hover)}
+.dagnode.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.dagnode.st-done{border-left:3px solid var(--ok)}
+.dagnode.st-running{border-left:3px solid var(--accent);animation:status-pulse 1.6s steps(2,jump-none) infinite}
+.dagnode.st-waiting{border-left:3px solid var(--ink3)}
+.dagnode.st-failed{border-left:3px solid var(--danger)}
+@keyframes status-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 35%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
+/* 终端：永远暗色 inset（代码块哲学，三皮不变） */
+/* 终端恒暗; 描边从 ink 派生自动跟皮（暗皮深灰边, 浅皮浅灰边） */
+.term{background:#191919;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:var(--radius);padding:14px 16px;color:#d7e3f4;
+  font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.7;overflow:auto;max-height:380px}
+.term .pr{color:var(--accent-text);font-weight:700}
+.term .cm{color:var(--ink3)}
+.hidden{display:none}
+.footer-note{margin-top:22px;padding:12px 14px;border:1px dashed var(--hairline);border-radius:8px;color:var(--ink3);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <header class="topbar">
+      <h1>小雷版 · 扩展广场</h1>
+      <span class="sub">设计样张 v1（数据自动拉真接口，拉不到用内置样例）</span>
+      <span class="grow"></span>
+      <span class="pill"><span class="dot" id="apiDot"></span><span id="apiState">连接中…</span></span>
+      <button class="pill" id="skinBtn" onclick="toggleTheme()">◑ Midnight</button>
+      <button class="pill accent" id="modelPill">agnes-3.0-flash</button>
+    </header>
+    <section class="view" id="view"></section>
+  </div>
+</div>
+<script>
+/* ---------- 内置样例数据（全部取自本机真实 API 形状，离线也能看） ---------- */
+const SAMPLE = {
+  plugins: [
+    {name:"agency_agents",description:"注册 349 位专家（System B 已删，现为壳插件）",channel:"bundled",facets:["skill"],sandbox:false,enabled:true,version:"1.2.0"},
+    {name:"github_mcp",description:"GitHub MCP（token 门控 + 同名去重守卫）",channel:"bundled",facets:["mcp"],sandbox:false,enabled:true,version:"2.0.1"},
+    {name:"test_mcp_servers",description:"23 个测试 MCP server（读 config/mcp_servers.yml）",channel:"bundled",facets:["mcp"],sandbox:false,enabled:true,version:"1.0.0"},
+    {name:"remotion",description:"视频生成（remotion 子插件 + register_tool）",channel:"bundled",facets:["tool","mcp"],sandbox:false,enabled:true,version:"0.9.3"},
+    {name:"sample_greeting",description:"插件样例：greet 工具 + 自定义 CLI 子命令",channel:"bundled",facets:["tool","cli"],sandbox:true,enabled:false,version:"0.1.0"},
+    {name:"webserver_mcp",description:"Web 服务 MCP（/mcp register 生成的插件同构样例）",channel:"user",facets:["mcp"],sandbox:false,enabled:true,version:"1.0.0"},
+    {name:"my_tools",description:"用户目录插件：自定义 execute 工具",channel:"user",facets:["tool"],sandbox:true,enabled:true,version:"0.3.1"},
+  ],
+  tools: [
+    {name:"read_file",description:"读文件（带目录守卫 / [已读] 去重 / 循环检测）",source:"builtin",server:"",param_keys:["path","offset","limit"]},
+    {name:"write_file",description:"写文件（会话级去重 + 自动校验）",source:"builtin",server:"",param_keys:["path","content"]},
+    {name:"edit_file",description:"精确编辑（SmartEditor 9 级匹配，不调引擎）",source:"builtin",server:"",param_keys:["path","old_string","new_string"]},
+    {name:"execute_shell",description:"shell（shell_guard 敏感路径边界）",source:"builtin",server:"",param_keys:["command","timeout_ms"]},
+    {name:"execute_python",description:"python 执行（write_file 失败时的 base64 重写降级）",source:"builtin",server:"",param_keys:["code"]},
+    {name:"search_files",description:"有界 glob（命中/条目/8s 三重上限 + 宽搜索拒绝）",source:"builtin",server:"",param_keys:["path","pattern"]},
+    {name:"fetch_url",description:"URL 抓取（JSON 数组自动 top-N 投影）",source:"builtin",server:"",param_keys:["url","fields","per_page"]},
+    {name:"task",description:"派单个子代理（前台/后台，allow_recursion 会话级）",source:"builtin",server:"",param_keys:["task","description","timeout"]},
+    {name:"orchestrate",description:"JS DAG 并行编排（波次预算 + per-provider 在飞闸）",source:"builtin",server:"",param_keys:["tasks","timeout","max_concurrent"]},
+    {name:"wait_agent",description:"等后台子代理 mailbox 更新（只回摘要）",source:"builtin",server:"",param_keys:["session_id","timeout"]},
+    {name:"list_agents",description:"点名看子代理 phase / mailbox",source:"builtin",server:"",param_keys:[]},
+    {name:"interrupt_agent",description:"软打断后台子代理（消息边界停步，可 resume）",source:"builtin",server:"",param_keys:["session_id","message"]},
+    {name:"followup_task",description:"给在飞的子代理插话追加任务",source:"builtin",server:"",param_keys:["session_id","task"]},
+    {name:"update_goal",description:"目标状态机（complete/blocked，postcondition gate）",source:"builtin",server:"",param_keys:["status","result"]},
+  ],
+  mcp: [
+    {name:"codegraph-mcp",transport:"stdio",command:"uvx codegraph-mcp",description:"代码知识图谱 MCP（仓内 .codegraph 索引）",source:"config",tool_count:4,connected:true},
+    {name:"calculator-mcp",transport:"stdio",command:"python -m calculator_server",description:"算术 MCP 样例",source:"config",tool_count:1,connected:true},
+    {name:"search-engine-mcp",transport:"stdio",command:"npx @modelcontextprotocol/server-search-engine",description:"搜索 MCP",source:"config",tool_count:2,connected:false},
+    {name:"web-scraper-mcp",transport:"stdio",command:"npx mcp-web-scraper",description:"网页抓取 MCP",source:"config",tool_count:3,connected:false},
+    {name:"weather-mcp",transport:"stdio",command:"npx mcp-weather",description:"天气 MCP（/mcp 快捷连接退役后仅 yaml 配置）",source:"config",tool_count:1,connected:false},
+    {name:"translator-mcp",transport:"stdio",command:"npx mcp-translator",description:"翻译 MCP",source:"config",tool_count:1,connected:false},
+    {name:"text-processing-mcp",transport:"stdio",command:"npx mcp-text-processing",description:"文本处理 MCP",source:"config",tool_count:5,connected:false},
+    {name:"file-ops-mcp",transport:"stdio",command:"npx @modelcontextprotocol/server-filesystem",description:"文件操作（内置 read/write/edit_file 同名保护优先）",source:"config",tool_count:6,connected:false},
+    {name:"sandbox-tools-mcp",transport:"stdio",command:"npx mcp-sandbox-tools",description:"沙盒工具 MCP",source:"config",tool_count:3,connected:false},
+    {name:"webserver",transport:"http",command:"",url:"http://127.0.0.1:8765/mcp",description:"Web 服务 MCP（/mcp register 生成的插件注册路）",source:"plugin:webserver_mcp",tool_count:2,connected:true},
+  ],
+  providers: [
+    {name:"agnes",display_name:"Agnes 3.0 Flash",available:true,default_model:"agnes-3.0-flash",model_keyword:"agnes",auth_type:"api_key",supports_vision:true,force_non_stream:false,model_passthrough:true},
+    {name:"deepseek",display_name:"DeepSeek",available:false,default_model:"deepseek-chat",model_keyword:"deepseek",auth_type:"api_key",supports_vision:false,force_non_stream:false,model_passthrough:false},
+    {name:"glm",display_name:"GLM（智谱）",available:false,default_model:"glm-4-plus",model_keyword:"glm",auth_type:"api_key",supports_vision:true,force_non_stream:false,model_passthrough:false},
+    {name:"openrouter",display_name:"OpenRouter",available:false,default_model:"openrouter/auto",model_keyword:"",auth_type:"api_key",supports_vision:false,force_non_stream:false,model_passthrough:true},
+  ],
+  dashboard: {
+    sessions_today:5,sessions_total:12,tool_calls_24h:56,
+    llm_calls_24h:{ok:171,fail:319},
+    latency_bars: Array.from({length:24},(_,i)=>({ts:Date.now()/1000-86400+i*3600,ok:i%4===0?2+i%3:0,fail:i%3===0?2:0,median_ms:900+i*40})),
+    ts:Date.now()/1000,
+  },
+  health: [
+    {provider:"agnes-3.0-flash",success_3min:3,rpm_eff:2,inflight:1,queue_depth:0},
+    {provider:"deepseek-chat",success_3min:0,rpm_eff:0,inflight:0,queue_depth:1},
+  ],
+  cli: {
+    "任务": ["task","explore","analyze","build","smart","run","review","scrape","automate","status"],
+    "编排/子代理": ["orchestrate","agents","wait","interrupt","followup","workflows"],
+    "MCP/插件": ["mcp","tools","plugin","skill","mode"],
+    "模型/会话": ["model","chat","history","sessions","continue","recall","title","save","clear","compress"],
+    "记忆/额度": ["memory","ledger","limits","profile","undo","reset","think","debug"],
+    "其他": ["game","fun","art","agent","help","cmds","quit"],
+  },
+  dag: {
+    tasks:[
+      {id:"plan",agent:"leader",label:"拆任务",status:"done",deps:[],mailbox:"拆出 5 个节点，2 波并行"},
+      {id:"research",agent:"researcher",label:"读 12 个核心文件",status:"done",deps:["plan"],mailbox:"读完 core/ 12 文件，关键结论 3 条已落 partial"},
+      {id:"arch",agent:"architect",label:"架构评审",status:"running",deps:["plan","research"],mailbox:"正在评估 L1a 压缩阈值…"},
+      {id:"ui",agent:"frontend",label:"UI 层改动",status:"waiting",deps:["arch"],mailbox:"等待 arch 出结论"},
+      {id:"api",agent:"backend",label:"API 端点",status:"waiting",deps:["arch"],mailbox:"等待 arch 出结论"},
+      {id:"review",agent:"reviewer",label:"交叉评审",status:"failed",deps:["ui","api"],mailbox:"LLM 不可用挂起（first_call_timeout，可重派）"},
+      {id:"report",agent:"leader",label:"汇总交付",status:"waiting",deps:["review"],mailbox:""},
+    ],
+  },
+};
+const VIEWS = [
+  {id:"plaza", label:"广场", icon:"puzzle"},
+  {id:"tools", label:"工具", icon:"wrench"},
+  {id:"mcp", label:"MCP", icon:"server"},
+  {id:"providers", label:"模型", icon:"cpu"},
+  {id:"pulse", label:"脉搏", icon:"activity"},
+  {id:"dag", label:"编排", icon:"git"},
+  {id:"cli", label:"CLI", icon:"terminal"},
+  {id:"chat", label:"对话", icon:"chat"},
+  {id:"bot", label:"BOT", icon:"bot", disabled:true},
+];
+const ICONS = {
+  puzzle:'<path d="M19.44 12.63a1 1 0 0 0 0-1.26l-2.17-2.17a1 1 0 0 0-1.26 0l-1.2 1.2a4.5 4.5 0 0 0-5.96 5.96l1.2 1.2a1 1 0 0 0 1.26 0l2.17-2.17a4.5 4.5 0 0 1 5.96-5.96z" transform="scale(0.9)"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  server:'<rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 7.5h.01M6 16.5h.01"/>',
+  cpu:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  git:'<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.4 6H12a4 4 0 0 1 4 4v0M8.4 18H12a4 4 0 0 0 4-4v0"/>',
+  terminal:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 4 3-4 3M12 15h6"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  bot:'<rect x="5" y="8" width="14" height="12" rx="3"/><path d="M12 4v4M8 3h8"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/>',
+};
+function svg(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||""}</svg>`;}
+let D = JSON.parse(JSON.stringify(SAMPLE));
+let curView = "plaza";
+const esc = (s)=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function badge(cls,txt){return `<span class="badge ${cls}">${txt}</span>`;}
+function head(title,meta){return `<h2>${title}</h2><div class="meta">${meta}</div>`;}
+
+function renderRail(){
+  document.getElementById("rail").innerHTML =
+    `<div class="logo">雷</div>` +
+    VIEWS.map(v=>`<div class="nav ${curView===v.id?"on":""} ${v.disabled?"dis":""}" onclick="${v.disabled?"":`setView('${v.id}')`}">
+      ${svg(v.icon)}<span class="tip">${v.label}${v.disabled?"（占位·暂不接）":""}</span></div>`).join("");
+}
+function setView(id){ curView=id; render(); }
+
+function renderPlaza(){
+  const p = D.plugins;
+  return head(`🧩 插件市场 <span class="k">（${p.length} 个 · bundled + 用户目录 + entry-point 三通道）</span>`,
+    "静态扫 plugin.yaml manifest + 入口 register_* 能力面（不 import 插件代码，零副作用）。点卡片看详情。")
+    + `<div class="grid c4">${p.map((x,i)=>`
+      <div class="card" onclick="openCard(${i})" style="cursor:pointer">
+        <div class="row"><div style="color:var(--accent)">${svg("puzzle")}</div><div class="sp"></div>
+          ${x.enabled?badge("ok","已启用"):badge("","停用")}</div>
+        <div class="h" style="margin-top:8px">${esc(x.name)}</div>
+        <div class="s">${esc(x.description)}</div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          ${x.facets.map(f=>badge("info",f)).join("")}
+          ${x.sandbox?badge("warn","沙盒"):``}
+          <span class="k">${x.channel}</span>
+        </div>
+      </div>`).join("")}
+    </div>
+    <div class="card" id="cardDetail" style="margin-top:12px;display:none"></div>`;
+}
+function openCard(i){
+  const x=D.plugins[i], el=document.getElementById("cardDetail");
+  el.style.display="block";
+  el.innerHTML=`<div class="row"><div class="h">${esc(x.name)}</div><span class="sp"></span>
+    ${x.enabled?badge("ok","启用中"):badge("","未启用")}</div>
+  <div class="s" style="margin-top:6px">${esc(x.description)}</div>
+  <div class="row" style="margin-top:10px;gap:14px;font-size:11.5px;color:var(--ink2);flex-wrap:wrap">
+    <span>通道 <b>${x.channel}</b></span><span>版本 <b class="mono">${x.version}</b></span>
+    <span>能力面 <b>${x.facets.join(" / ")||"（纯声明）"}</b></span>
+    <span>沙盒 <b>${x.sandbox?"开":"关"}</b></span></div>
+  <div class="k" style="margin-top:8px">CLI 对应：/plugin、/mcp、/tools —— 本页把 CLI 面板原班抄成网页卡片</div>`;
+}
+function renderTools(){
+  const t=D.tools, b=t.filter(x=>x.source==="builtin").length, m=t.length-b;
+  return head(`🔧 工具 <span class="k">（内置 ${b} / MCP ${m} · 实为 V2 工具全表）</span>`,
+    "数据 = ToolRegistry._tools（首 agent 回合 / MCP 热展开后生成；本页 14 条样例）")
+    + `<div class="searchbox"><input type="search" id="toolQ" placeholder="搜索工具名 / 描述…" oninput="drawTools(this.value)">
+      <span class="pill" onclick="drawTools('','builtin')">仅内置</span>
+      <span class="pill" onclick="drawTools('','mcp')">仅 MCP</span></div>
+    <div id="toolList"></div>
+    <div class="k" style="margin-top:10px">影子工具（被内置同义抑制的 MCP 重复实现）灰显 + "被内置抑制" 标，不静默消失。</div>`;
+}
+function drawTools(q="",src=""){
+  const el=document.getElementById("toolList"); if(!el)return;
+  const query=(q||"").trim().toLowerCase();
+  const rows=D.tools.filter(t=>(!src||t.source===src)&&(!query||`${t.name} ${t.description||""}`.toLowerCase().includes(query)));
+  el.innerHTML=rows.map(t=>`<div class="trow"><div class="row"><div style="color:var(--ink3)">${svg("wrench")}</div>
+    <code style="font-weight:650">${esc(t.name)}</code>
+    ${t.source==="mcp"?badge("info","MCP · "+esc(t.server||"?")):badge("acc","内置")}
+    <span class="sp"></span><span class="k">${(t.param_keys||[]).length} 参数</span></div>
+    ${t.description?`<div class="s" style="margin-top:4px">${esc(t.description)}</div>`:``}</div>`).join("")||`<div class="k">无匹配</div>`;
+}
+function renderMcp(){
+  const s=D.mcp;
+  return head(`🌐 MCP server <span class="k">（${s.length} 个已配置 · yaml ∪ 插件注册）</span>`,
+    "config/mcp_servers.yml（只读，不连接）∪ 插件 register_mcp_server；tool_count 取 V2 已展开真值。")
+    + `<div class="grid c3">${s.map(x=>`
+      <div class="card">
+        <div class="row"><div style="color:var(--info)">${svg("server")}</div><div class="sp"></div>
+          ${x.connected===true?badge("ok","已连"):x.connected===false?badge("warn","未连"):badge("","未知")}</div>
+        <div class="h" style="margin-top:8px">${esc(x.name)}</div>
+        <div class="s">${esc(x.description)}</div>
+        <div class="mono k" style="margin-top:6px">${esc(x.command||x.url||"—")}</div>
+        <div class="row" style="margin-top:8px">
+          ${badge("info",x.transport)}${x.tool_count!=null?badge("acc",x.tool_count+" 工具"):``}
+          <span class="k">${esc(x.source)}</span></div>
+      </div>`).join("")}</div>
+    <div class="footer-note">yaml 里共 23 个（translator / weather / fun / game / gui-automation …），同一套卡片渲染，本页取 10 个示意。</div>`;
+}
+function renderProviders(){
+  const p=D.providers;
+  return head(`🧠 模型 provider <span class="k">（${p.length} 个档案 · import 即注册，不建客户端）</span>`,
+    "可用性 = env 凭据在位。点卡片 → 会话模型切到该 provider 的 default_model（实际接线 = /api/sessions/:id/model）。")
+    + `<div class="grid c4">${p.map(x=>`
+      <div class="card" style="cursor:pointer" onclick="pickModel('${esc(x.name)}')">
+        <div class="row"><div style="color:var(--accent)">${svg("cpu")}</div><div class="sp"></div>
+          ${x.available?badge("ok","可用"):badge("warn","缺凭据")}</div>
+        <div class="h" style="margin-top:8px">${esc(x.display_name)}</div>
+        <div class="mono s">${esc(x.default_model)}</div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          ${x.supports_vision?badge("info","vision"):``}
+          ${x.model_passthrough?badge("","passthrough"):``}
+          ${x.force_non_stream?badge("warn","非流式"):``}
+        </div>
+      </div>`).join("")}</div>`;
+}
+function pickModel(name){
+  const p=D.providers.find(x=>x.name===name); if(!p)return;
+  document.getElementById("modelPill").textContent=p.default_model;
+  alert(`演示交互：会话模型已切到 ${p.default_model}\n（实际接线 = 对话页 modelPill → POST /api/sessions/:id/model）`);
+}
+/*JS1c*/
+/* ---------- JS DAG 编排面板（对标 CC multi-agent 面板） ---------- */
+const STATUS = {done:["ok",""],running:["acc",""],waiting:["",""],failed:["err",""]};
+const DAGLBL = {done:"✓ 完成",running:"● 运行中",waiting:"○ 等待",failed:"✕ 失败（可重派）"};
+let selNode = "arch";
+let orchSel = 0;
+/* 真实账本重建的 DAG（/api/extensions/orchestrate）：deps 未落账 → 单列铺陈，只按 state 着色 */
+function dagStCls(s){return {completed:"done",ok:"done",success:"done",done:"done",running:"running",error:"failed",failed:"failed",timeout:"failed"}[s]||"waiting";}
+function renderDagLive(){
+  const orch=D.orch;
+  const run=orch.runs[Math.min(orchSel,orch.runs.length-1)];
+  const nodes=run.tasks||[];
+  const done=nodes.filter(n=>dagStCls(n.state)==="done").length;
+  const st=dagStCls(nodes[0]&&nodes[0].state)||"waiting";
+  return head(`🕸 编排 <span class="k">（真实账本重建 · 最近 ${orch.runs.length} 次 · 本次 ${nodes.length} 节点 / ${done} 完成）</span>`,
+    "数据 = 会话账本 role=tool+orchestrate 行（deps 未落账 → 画不了边，按单列展示；点运行切换看历史）。")
+    + `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+        ${orch.runs.map((r,i)=>`<button class="pill ${i===orchSel?"accent":""}" onclick="orchSel=${i};render()">${new Date(r.ts).toLocaleString()} ${r.success?"✓":"✕"} ${r.tasks.length} 节点</button>`).join("")}
+        <span class="sp"></span>${badge(run.success?"ok":"err",run.success?"编排成功":"编排失败（可 -c 续接）")}
+      </div>
+      <div class="card" style="margin-bottom:10px">
+        <div class="h" style="font-size:12px">本次编排任务</div>
+        <div class="s" style="margin-top:4px">${esc(run.task)||"（账本无 task 字段）"}</div>
+        <div class="k" style="margin-top:4px">session ${esc(run.session_id)} · ${run.ts}</div>
+      </div>
+      <div class="dagwrap" style="overflow:auto;height:340px">
+        ${nodes.length?nodes.map(n=>`
+          <div class="dagnode st-${dagStCls(n.state)} ${selNode===n.id?"sel":""}" style="position:relative;left:0;top:0;margin:0 0 12px 0;width:460px" onclick="selNode='${esc(n.id)}';render()">
+            <div class="row"><code style="font-weight:700;font-size:11.5px">${esc(n.id)}</code><span class="sp"></span>${badge(STATUS[dagStCls(n.state)][0],DAGLBL[dagStCls(n.state)])}</div>
+            <div class="k" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.summary)||"（无结果正文）"}</div>
+          </div>`).join(""):`<div class="k">该次运行无 &lt;task&gt; 结果块（参数校验失败 / 超时中断在落盘前）</div>`}
+      </div>
+      <div class="card" style="margin-top:12px">${(()=>{const s=nodes.find(t=>t.id===selNode)||nodes[0];if(!s)return "";return `
+        <div class="row"><div class="h">node · ${esc(s.id)}</div><span class="sp"></span>
+          ${badge(STATUS[dagStCls(s.state)][0],DAGLBL[dagStCls(s.state)])}</div>
+        <div class="s" style="margin-top:6px">${esc(s.summary)||"（无正文）"}</div>
+        <div class="k" style="margin-top:6px">deps 未落账 → 无法画边；实时多列 DAG 等 orchestrate 结果带 deps 后自动启用</div>`})()}</div>`;
+}
+function renderDag(){
+  if(D.orch && D.orch.has_data) return renderDagLive();
+  const tasks=D.dag.tasks;
+  // 左→右 流向：level = 列（1 + 依赖最大 level），同列内纵向排开
+  const lvl={};
+  tasks.forEach(t=>{lvl[t.id]=1});
+  for(let i=0;i<6;i++)tasks.forEach(t=>t.deps.forEach(d=>{lvl[t.id]=Math.max(lvl[t.id],(lvl[d]||1)+1)}));
+  const groups={};
+  tasks.forEach(t=>{(groups[lvl[t.id]]=groups[lvl[t.id]]||[]).push(t)});
+  const COLW=190,COLGAP=120,ROWH=78,LEFT=46,TOP=40;
+  const L=Object.keys(groups).map(Number).reduce((a,b)=>Math.max(a,b),1);
+  const maxRows=Math.max(...Object.values(groups).map(g=>g.length));
+  const graphW=LEFT+L*(COLW+COLGAP)-COLGAP+30, graphH=TOP+maxRows*ROWH+30;
+  const pos={};
+  for(const l in groups)groups[l].forEach((t,i)=>{pos[t.id]={x:LEFT+(Number(l)-1)*(COLW+COLGAP),y:TOP+i*ROWH}});
+  const lines=tasks.flatMap(t=>t.deps.filter(d=>pos[d]).map(d=>{
+    const a=pos[d],b=pos[t.id];
+    const x1=a.x+COLW,y1=a.y+ROWH/2-10,x2=b.x,y2=b.y+ROWH/2-10,mx=(x1+x2)/2;
+    return `<path d="M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--hairline)" stroke-width="1.5" marker-end="url(#arr)"/>`;
+  })).join("");
+  return head(`🕸 编排 <span class="k">（JS DAG · ${tasks.length} 节点 · ${tasks.filter(t=>t.status==="done").length} 完成）</span>`,
+    "样例拓扑（账本暂无 orchestrate 记录或离线时显示；有真实记录时自动切到 真实账本重建 口径）。节点状态 / mailbox 摘要 / 重派 —— 对标 CC 的多代理面板。点节点看详情，按钮纯演示。")
+    + `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+        <button class="pill accent" onclick="alert('演示：暂停所有在飞节点（interrupt_agent → mailbox kind=interrupt，消息边界停步）')">⏸ 暂停</button>
+        <button class="pill" onclick="alert('演示：重派失败节点（task 重发 + -c 续接断点，不从头做）')">↻ 重派 review</button>
+        <span class="k">波次：${Math.max(...Object.keys(groups).map(Number))} · 并发槽 2（XIAOLEI_ORCH_CONCURRENCY）· per-provider 在飞闸 ×2</span>
+      </div>
+      <div class="dagwrap" style="overflow:auto;height:400px"><div style="position:relative;width:${graphW}px;height:${graphH}px">
+      <svg width="${graphW}" height="${graphH}" style="position:absolute;left:0;top:0">
+        <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink3)"/></marker></defs>
+        ${lines}
+      </svg>
+      ${tasks.map(t=>{const p=pos[t.id];return `
+        <div class="dagnode st-${t.status} ${selNode===t.id?"sel":""}" style="left:${p.x}px;top:${p.y}px;width:${COLW}px;height:${ROWH-14}px"
+             onclick="selNode='${t.id}';render()">
+          <div class="row"><code style="font-weight:700;font-size:11.5px">${esc(t.id)}</code><span class="sp"></span>${badge(STATUS[t.status][0],DAGLBL[t.status])}</div>
+          <div class="k" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.agent)} · ${esc(t.label)}</div>
+        </div>`}).join("")}
+      </div></div>
+      <div class="card" style="margin-top:12px">${(()=>{const s=tasks.find(t=>t.id===selNode)||tasks[0];return `
+        <div class="row"><div class="h">node · ${esc(s.id)}</div><span class="sp"></span>
+          ${badge(STATUS[s.status][0],DAGLBL[s.status])}</div>
+        <div class="s" style="margin-top:6px">agent <b class="mono">${esc(s.agent)}</b> · 任务「${esc(s.label)}」· deps [${s.deps.join(", ")}]</div>
+        <div class="s" style="margin-top:4px"><b>mailbox 摘要</b>：${esc(s.mailbox)||"（空）"}</div>
+      `})()}</div>`;
+}
+/* ---------- CLI 面板（34 命令原样分组） ---------- */
+function renderCli(){
+  const g=D.cli;
+  return head(`⌨ CLI 命令 <span class="k">（${Object.values(g).reduce((a,x)=>a+x.length,0)} 个 · 全部可抄成网页）</span>`,
+    "CLI 面板命令表原样搬进 Web：哪些做成页面、哪些留终端，你来定。")
+    + `<div class="grid c3">${Object.entries(g).map(([cat,cmds])=>`
+      <div class="card">
+        <div class="h" style="color:var(--accent);font-size:12px">${cat}</div>
+        <div class="term" style="border:none;background:transparent;padding:8px 0 0;max-height:none">
+          ${cmds.map(c=>`<div><span class="pr">/</span>${c}  <span class="cm">— ${cliDesc(c)}</span></div>`).join("\n")}
+        </div>
+      </div>`).join("")}</div>
+    <div class="footer-note">建议抄网页的：task/explore/analyze/status/orchestrate/agents（= 本页的编排面板）、mcp/tools/plugin（= 广场/MCP/工具页）、model/sessions/history/recall、memory/ledger/limits（= 脉搏页）、debug。留终端的：game/fun/art/quit。</div>`;
+}
+function cliDesc(c){
+  const M={task:"派单个子代理",explore:"探查模式",analyze:"分析模式",build:"构建模式",smart:"智能路由",run:"跑 workflow",review:"评审模式",scrape:"抓取",automate:"自动化",status:"看状态",
+    orchestrate:"JS DAG 并行编排",agents:"子代理列表",wait:"等 mailbox",interrupt:"软打断",followup:"插话追加",workflows:"workflow 列表",
+    mcp:"MCP 面板（/mcp register 生成插件）",tools:"工具表",plugin:"插件管理",skill:"技能",mode:"模式切换",
+    model:"切模型",chat:"对话",history:"会话历史",sessions:"会话列表",continue:"续接断点",recall:"召回记忆",title:"改标题",save:"保存",clear:"清屏",compress:"手动压缩",
+    memory:"记忆面板",ledger:"对话账本",limits:"额度",profile:"provider 档案",undo:"撤销",reset:"重置",think:"思考深度",debug:"调试面板",
+    game:"小游戏",fun:"好玩命令",art:"ASCII 艺术",agent:"指定专家",help:"帮助",cmds:"命令面板",quit:"退出"};
+  return M[c]||"";
+}
+/* ---------- Pulse / chat mock / bot ---------- */
+function renderPulse(){
+  const d=D.dashboard, h=D.health;
+  const bars=d.latency_bars||[]; const maxOk=Math.max(1,...bars.map(b=>b.ok+b.fail));
+  const llm=d.llm_calls_24h;
+  return head(`📊 脉搏 <span class="k">（近 24h · 账本 + llm_latency.jsonl + provider 健康）</span>`,
+    "30s 自动刷新（XlbShell 已接）。柱高 = 当桶调用数，颜色分成功/失败。")
+    + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="card stat"><div class="k">今日会话</div><div class="v">${d.sessions_today}</div><div class="k">近 60 天 ${d.sessions_total}</div></div>
+        <div class="card stat"><div class="k">24h 工具调用</div><div class="v">${d.tool_calls_24h}</div></div>
+        <div class="card stat"><div class="k">24h LLM 调用</div><div class="v">${llm.ok+llm.fail}</div><div class="k">成功 ${llm.ok} / 失败 ${llm.fail}</div></div>
+      </div>
+      <div class="card">
+        <div class="h" style="font-size:12px;margin-bottom:10px">LLM 调用 · 24h / 10min 桶（成功中位 ${Math.round((bars.reduce((a,b)=>a+b.median_ms*b.ok,0)/Math.max(1,bars.reduce((a,b)=>a+b.ok,0)))/1000)}s）</div>
+        <div style="display:flex;align-items:flex-end;gap:2px;height:90px">
+          ${bars.map(b=>`<div title="成功 ${b.ok} / 失败 ${b.fail}" style="flex:1;display:flex;gap:1px;align-items:flex-end;height:100%">
+            <div style="flex:1;height:${Math.max(4,(b.ok/maxOk)*100)}%;background:var(--accent);opacity:${b.ok?.9:.15};border-radius:2px"></div>
+            <div style="flex:1;height:${Math.max(4,(b.fail/maxOk)*100)}%;background:var(--danger);opacity:${b.fail?.85:.1};border-radius:2px"></div>
+          </div>`).join("")}
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="h" style="font-size:12px;margin-bottom:10px">Provider 健康（3min 窗口 · 心跳分桶，全局限流 vs 真挂判定）</div>
+        ${h.map(p=>`<div class="row" style="padding:5px 0;border-bottom:1px solid var(--hairline)">
+          <code style="font-size:12px">${esc(p.provider)}</code>
+          ${p.success_3min>0?badge("ok","正常"):badge("warn","无成功")}
+          <span class="k">3min 成功 ${p.success_3min} · 在飞 ${p.inflight} · 队列 ${p.queue_depth} · ${p.rpm_eff} rpm（AIMD）</span>
+        </div>`).join("")}
+      </div>`;
+}
+function renderChat(){
+  return head(`💬 对话 <span class="k">（现有 chat 视图，不变）</span>`,
+    "已有：会话列表 / 流式消息 / 审批卡 / agent 活动流 / provider 健康 chip（AgentActivity + ApprovalCard 组件已进 XlbShell）。此处只示意入口。")
+    + `<div class="card" style="max-width:560px">
+        <div class="row"><div class="h">会话 · oil-pipe 重构</div><span class="sp"></span><span class="badge acc">agnes-3.0-flash</span></div>
+        <div class="s" style="margin:10px 0">你：把 7 层压缩编排器的熔断阈值改成自适应</div>
+        <div class="s" style="margin:0 0 10px">小雷：已改 <code class="k">context_compactor.py</code> … <span class="badge ok">3 子代理 ✓</span> <span class="badge acc">2 在飞</span></div>
+        <div class="row" style="gap:8px">
+          <span class="pill">派 task</span><span class="pill">编排 DAG →</span><span class="pill">看 mailbox</span>
+        </div>
+        <div class="footer-note" style="margin-top:14px">聊天页保持 OMB 原样（取壳取件原则），编排面板（🕸）与对话双向联动：对话里发起 orchestrate → 面板实时显示节点状态。</div>
+      </div>`;
+}
+function renderBot(){
+  return head(`🤖 BOT <span class="k">（占位 · 本轮放置）</span>`,
+    "按你的要求：BOT 模式先不管。这里留个占位卡，之后想加（IM bot / 群聊 / 定时任务 bot）再说。")
+    + `<div class="card" style="opacity:.55"><div class="row"><div class="h">BOT 模式（预留槽）</div><span class="sp"></span>${badge("","暂不接")}</div>
+      <div class="s" style="margin-top:6px">候选：微信/Telegram 群 bot、cron 定时任务 bot、webhook 触发 agent。数据层已有 task_continuation 断点续接，bot 侧只需一个入口。</div></div>`;
+}
+/* ---------- 视图分发 + 启动 ---------- */
+function render(){
+  renderRail();
+  const V={plaza:renderPlaza,tools:renderTools,mcp:renderMcp,providers:renderProviders,pulse:renderPulse,dag:renderDag,cli:renderCli,chat:renderChat,bot:renderBot};
+  let html=(V[curView]||renderPlaza)();
+  if(curView==="tools")setTimeout(()=>drawTools(),0);
+  document.getElementById("view").innerHTML=html;
+}
+const SKINS=["midnight","atelier","foundry","lagoon","graphite","linen","dusk","daylight","meadow"];
+const SKIN_NAMES={midnight:"◑ Midnight",atelier:"☀ Atelier",foundry:"◆ Foundry",lagoon:"◍ Lagoon",
+  graphite:"▩ Graphite",linen:"▤ Linen",dusk:"☽ Dusk",daylight:"▦ Daylight",meadow:"❋ Meadow"};
+function curSkin(){return document.documentElement.dataset.skin||"midnight";}
+function toggleTheme(){
+  // OMB 九皮循环（官方块序: 暗 4 / 浅 5）
+  const next=SKINS[(SKINS.indexOf(curSkin())+1)%SKINS.length];
+  if(next==="midnight")delete document.documentElement.dataset.skin;
+  else document.documentElement.dataset.skin=next;
+  try{localStorage.setItem("xlb-preview-skin",next);}catch(e){}
+  document.getElementById("skinBtn").textContent=SKIN_NAMES[next];
+}
+(function initSkin(){
+  try{const s=localStorage.getItem("xlb-preview-skin");
+    if(s&&SKINS.indexOf(s)>=0&&s!=="midnight")document.documentElement.dataset.skin=s;}catch(e){}
+  document.getElementById("skinBtn").textContent=SKIN_NAMES[curSkin()];
+})();
+function boot(){
+  render();
+  // 拉真接口：先试同源（网关 8801），再试 8001 直连；都不行就用内置样例（file:// 打开也照看）
+  const BASES=["", "http://127.0.0.1:8801", "http://127.0.0.1:8001"];
+  const KEYS=["plugins","tools","mcp","providers","dashboard"];
+  (async()=>{
+    for(const base of BASES){
+      try{
+        const r=await fetch(base+"/api/extensions/plugins",{cache:"no-store"});
+        if(!r.ok)continue;
+        for(const k of KEYS){
+          const d=await (await fetch(base+"/api/extensions/"+k,{cache:"no-store"})).json();
+          if(k==="dashboard"){D.dashboard=d;continue;}
+          if(Array.isArray(d[k]))D[k]=d[k];
+        }
+        try{D.orch=await (await fetch(base+"/api/extensions/orchestrate?limit=3",{cache:"no-store"})).json();}catch(e){D.orch=null;}
+        document.getElementById("apiDot").className="dot";
+        document.getElementById("apiState").textContent="真实数据 · "+(base||"同源 8801");
+        render();
+        return;
+      }catch(e){/* 试下一个 base */}
+    }
+    document.getElementById("apiDot").className="dot off";
+    document.getElementById("apiState").textContent="离线样例数据";
+  })();
+}
+boot();
+</script>
+</body>
+</html>

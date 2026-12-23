@@ -1,0 +1,1 @@
+Based on the tool execution results, provide a complete and detailed summary in the language of the user's last message. Do not skip any important information.

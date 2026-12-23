@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>多Agent 实时看板 · 视觉原型</title>
+<style>
+:root {
+  --bg: #0f1115;
+  --surface: #161a22;
+  --surface-low: #1b202b;
+  --surface-high: #232a38;
+  --border: #2a3242;
+  --border-strong: #3a4558;
+  --text: #e8ecf4;
+  --text-2: #9aa4b8;
+  --text-3: #5c6678;
+  --brand: #5b8cff;
+  --success: #34d399;
+  --error: #f87171;
+  --warn: #fbbf24;
+  --info: #38bdf8;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.5 -apple-system, "PingFang SC", sans-serif; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+/* ── 顶栏 ── */
+.topbar {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar .title { font-weight: 800; font-size: 14px; }
+.topbar .phase-pill {
+  background: var(--surface-high); border: 1px solid var(--border-strong);
+  border-radius: 99px; padding: 2px 10px; font-size: 11px; font-weight: 700; color: var(--text-2);
+}
+.spacer { flex: 1; }
+.seg { display: flex; background: var(--surface-high); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button {
+  border: 0; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 700;
+  padding: 4px 14px; border-radius: 6px; cursor: pointer;
+}
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.btn {
+  border: 1px solid var(--border-strong); background: var(--surface-high); color: var(--text);
+  font-size: 12px; font-weight: 700; padding: 5px 14px; border-radius: 8px; cursor: pointer;
+}
+.btn:hover { border-color: var(--brand); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+/* ── 进度条（顶栏内） ── */
+.progress { width: 160px; height: 5px; background: var(--surface-high); border-radius: 99px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--success); width: 0; transition: width .5s; }
+
+/* ── 地图视图 ── */
+.mapwrap { padding: 18px; overflow-x: auto; }
+.map {
+  position: relative; min-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border); border-radius: 14px;
+}
+.region-title {
+  position: absolute; font-size: 10px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--text-3);
+}
+svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* agent 卡片（formation 区） */
+.agent-card {
+  position: absolute; width: 172px; text-align: center; cursor: pointer;
+  transition: opacity .3s;
+}
+.agent-card .body {
+  background: var(--surface-low); border: 1.5px solid var(--border); border-radius: 14px;
+  padding: 10px 8px 8px; transition: border-color .3s, box-shadow .3s;
+}
+.agent-card.running .body { border-color: var(--accent); box-shadow: 0 0 14px -4px var(--accent); }
+.agent-card.failed .body { border-color: var(--error); }
+.agent-card.done .body { border-color: var(--border); opacity: .82; }
+.agent-avatar {
+  width: 44px; height: 44px; margin: 0 auto; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-high); font-size: 17px; font-weight: 800;
+  border: 1.5px solid var(--accent); color: var(--accent);
+  position: relative;
+}
+.agent-card.running .agent-avatar::after {
+  content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  border: 2px solid var(--accent); animation: pulse 1.2s ease-out infinite;
+}
+@keyframes pulse { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+.agent-zz { position: absolute; right: -4px; top: -6px; font-size: 10px; font-weight: 900; color: var(--text-3); }
+.agent-name {
+  margin-top: 6px; font-size: 11px; font-weight: 800; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.agent-state { font-size: 10.5px; font-weight: 700; margin-top: 2px; color: var(--text-2); }
+.agent-card.running .agent-state { color: var(--accent); }
+.agent-card.done .agent-state { color: var(--success); }
+.agent-card.failed .agent-state { color: var(--error); }
+.agent-prog { height: 4px; background: var(--surface-high); border-radius: 99px; margin-top: 7px; overflow: hidden; }
+.agent-prog > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .4s; }
+.agent-meta { font-size: 9.5px; color: var(--text-3); margin-top: 4px; }
+
+/* task 卡片（lane 区） */
+.lane {
+  position: absolute; border-radius: 14px; border: 1px solid var(--border);
+  background: var(--surface-low); transition: border-color .3s, box-shadow .3s;
+}
+.lane.running { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.lane-head {
+  position: absolute; top: 6px; left: 12px; right: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2);
+}
+.lane-count { font-family: ui-monospace, monospace; font-size: 10px; color: var(--text-3); }
+.task-card {
+  position: absolute; width: 184px; height: 84px;
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 8px 9px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color .3s, opacity .3s, transform .3s;
+}
+.task-card:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+.task-card.running { border-color: var(--accent); }
+.task-card.done { border-color: transparent; opacity: .7; background: var(--surface-low); }
+.task-card.failed { border-color: var(--error); }
+.task-card.blocked { opacity: .45; }
+.task-top { display: flex; justify-content: space-between; align-items: center; }
+.task-id { font-size: 10px; font-weight: 800; color: var(--text-3); font-family: ui-monospace, monospace; }
+.pill {
+  font-size: 9px; font-weight: 800; border-radius: 99px; padding: 1px 7px;
+  border: 1px solid var(--border-strong); color: var(--text-2); background: var(--surface-high);
+}
+.pill.running { color: var(--accent); border-color: var(--accent); background: transparent; }
+.pill.done { color: var(--success); border-color: var(--success); background: rgba(52,211,153,.08); }
+.pill.failed { color: var(--error); border-color: var(--error); background: rgba(248,113,113,.08); }
+.pill.blocked { color: var(--text-3); }
+.task-subject { font-size: 12px; font-weight: 500; color: var(--text); flex: 1; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.task-foot { display: flex; align-items: center; gap: 6px; font-size: 9.5px; font-family: ui-monospace, monospace; color: var(--text-2); }
+.task-foot .owner-av {
+  width: 17px; height: 17px; border-radius: 50%; background: var(--surface-high);
+  border: 1px solid var(--accent); color: var(--accent); font-weight: 800; font-size: 8px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.task-foot .dep { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-bar { height: 3px; background: var(--surface-high); border-radius: 99px; overflow: hidden; }
+.task-bar > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+.task-card.done .task-bar > div { background: var(--success); width: 100% !important; }
+
+/* ── 看板视图 ── */
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 18px; }
+.col { background: var(--surface-low); border: 1px solid var(--border); border-radius: 14px; min-height: 340px; }
+.col-head {
+  display: flex; justify-content: space-between; align-items: center; padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2);
+}
+.col-head .count { font-family: ui-monospace, monospace; color: var(--text-3); }
+.col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+.bcard {
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 9px 10px; transition: border-color .3s, opacity .3s; cursor: default;
+  animation: cardin .35s ease;
+}
+@keyframes cardin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.bcard.running { border-color: var(--accent); }
+.bcard.failed { border-color: var(--error); }
+.bcard .row1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bcard .lbl { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .row2 { display: flex; justify-content: space-between; margin-top: 4px; font-size: 9.5px; color: var(--text-3); font-family: ui-monospace, monospace; }
+.bcard .out { margin-top: 6px; font-size: 11px; color: var(--text-2); overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 14px; }
+
+/* ── 图例 + 日志 ── */
+.legend {
+  display: flex; gap: 18px; padding: 8px 18px 14px; font-size: 10.5px; font-weight: 600; color: var(--text-2);
+  flex-wrap: wrap; align-items: center;
+}
+.legend .it { display: flex; align-items: center; gap: 6px; }
+.legend svg { flex-shrink: 0; }
+.logpane {
+  margin: 0 18px 18px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; max-height: 150px; overflow-y: auto;
+  font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-2);
+}
+.logpane div { padding: 1.5px 0; }
+.logpane .t { color: var(--text-3); margin-right: 8px; }
+.logpane .ok { color: var(--success); }
+.logpane .err { color: var(--error); }
+.logpane .info { color: var(--info); }
+.hidden { display: none !important; }
+.hint { padding: 4px 18px 10px; color: var(--text-3); font-size: 11px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="title">多Agent 实时看板</span>
+  <span class="phase-pill mono" id="phasePill">— 未运行</span>
+  <span class="mono" id="progressLabel" style="font-size:11px;color:var(--text-3)">0/0</span>
+  <div class="progress"><div id="progressFill"></div></div>
+  <div class="spacer"></div>
+  <select id="scenario" class="btn" style="padding:5px 10px;border-radius:8px">
+    <option value="chain">演示：链式 扫描→分析→报告</option>
+    <option value="parallel">演示：并行 fan-out + 汇总</option>
+    <option value="dag">演示：DAG（含阻塞解锁）</option>
+    <option value="fail">演示：一个 agent 失败</option>
+  </select>
+  <button class="btn primary" id="runBtn">▶ 执行</button>
+  <div class="seg">
+    <button id="segMap" class="on">地图</button>
+    <button id="segKanban">看板</button>
+  </div>
+</div>
+
+<div id="mapView">
+  <div class="mapwrap"><div class="map" id="map"></div></div>
+  <div class="legend">
+    <div class="it"><svg width="26" height="6"><path d="M0,3 L26,3" stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="7 7"/></svg>依赖未满足</div>
+    <div class="it"><svg width="26" height="6"><path d="M0,3 L26,3" stroke="var(--success)" stroke-width="2" stroke-dasharray="7 7"/></svg>依赖已完成</div>
+    <div class="it"><svg width="26" height="6"><path d="M0,3 L26,3" stroke="var(--brand)" stroke-width="2.5" stroke-dasharray="8 6"/></svg>Agent 正在执行</div>
+    <div class="it"><span style="width:9px;height:9px;border-radius:50%;background:var(--success);display:inline-block"></span>解锁 / 完成</div>
+  </div>
+</div>
+
+<div id="kanbanView" class="hidden">
+  <div class="board">
+    <div class="col" data-col="pending"><div class="col-head"><span>待办</span><span class="count" id="cntPending">0</span></div><div class="col-body" id="colPending"></div></div>
+    <div class="col" data-col="running"><div class="col-head"><span>进行中</span><span class="count" id="cntRunning">0</span></div><div class="col-body" id="colRunning"></div></div>
+    <div class="col" data-col="done"><div class="col-head"><span>完成</span><span class="count" id="cntDone">0</span></div><div class="col-body" id="colDone"></div></div>
+  </div>
+  <div class="hint">看板视图 = agent 卡片按 待办 → 进行中 → 完成 三列实时挪动（完成列含失败，红色描边）。</div>
+</div>
+
+<div class="logpane" id="logpane"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// 演示剧本：模拟引擎 on_event 事件流
+// ═══════════════════════════════════════════════
+const SCENARIOS = {
+  chain: {
+    name: "chain_runner",
+    tasks: [
+      { id: "1", label: "扫描", subject: "列出项目顶层目录结构", model: "agnes", dur: 2200, out: "src/, core/, workflows/, web_app/…" },
+      { id: "2", label: "分析", subject: "分析架构特点和技术栈", model: "agnes", dur: 2800, out: "ReAct + 12 层 MiddlewareChain，LLM 多路由…" },
+      { id: "3", label: "报告", subject: "生成中文简短报告", model: "agnes", dur: 1800, out: "✅ 已生成 chain_runner_报告.md" },
+    ],
+    deps: [ ["1","2"], ["2","3"] ],
+    phases: ["扫描", "分析", "报告"],
+  },
+  parallel: {
+    name: "fanout_merge",
+    tasks: [
+      { id: "1", label: "collect_a", subject: "抓取 GitHub 热门 Topic", model: "gpt", dur: 2400, out: "12 topics, star +45k…" },
+      { id: "2", label: "collect_b", subject: "抓取 Star 增速榜", model: "gpt", dur: 2600, out: "3 repos > 5k/day…" },
+      { id: "3", label: "collect_c", subject: "抓取开源趋势数据", model: "gpt", dur: 2200, out: "AI agents +180%…" },
+      { id: "4", label: "merge", subject: "合并三路数据做对比分析", model: "agnes", dur: 2600, out: "三源交叉验证，AI 方向确认…" },
+      { id: "5", label: "report", subject: "生成最终 HTML 报告", model: "agnes", dur: 1600, out: "✅ report_final.html" },
+    ],
+    deps: [ ["1","4"], ["2","4"], ["3","4"], ["4","5"] ],
+    phases: ["采集", "汇总", "报告"],
+  },
+  dag: {
+    name: "dag_demo",
+    tasks: [
+      { id: "1", label: "research", subject: "调研现有实现", model: "agnes", dur: 2200, out: "发现 3 处阻塞点…" },
+      { id: "2", label: "design", subject: "设计方案", model: "agnes", dur: 2400, out: "推荐方案 B（最小改动）" },
+      { id: "3", label: "impl", subject: "核心实现", model: "gpt", dur: 3200, out: "修改 4 文件, +210 行…" },
+      { id: "4", label: "tests", subject: "编写测试", model: "gpt", dur: 2600, out: "新增 12 用例全绿" },
+      { id: "5", label: "review", subject: "交叉审查 + 收口", model: "agnes", dur: 1800, out: "LGTM, 1 处 nit" },
+    ],
+    deps: [ ["1","2"], ["1","3"], ["2","3"], ["3","4"], ["4","5"], ["3","5"] ],
+    phases: ["调研", "设计实现", "验证"],
+  },
+  fail: {
+    name: "fail_demo",
+    tasks: [
+      { id: "1", label: "fetch", subject: "抓取目标数据", model: "agnes", dur: 1800, out: "200 OK, 3 items" },
+      { id: "2", label: "analyze", subject: "LLM 分析", model: "gpt", dur: 1200, fail: "agent failed: context length exceeded" },
+      { id: "3", label: "fallback", subject: "降级规则分析", model: "agnes", dur: 1600, out: "规则引擎兜底完成" },
+    ],
+    deps: [ ["1","2"], ["1","3"] ],
+    phases: ["采集", "分析"],
+  },
+};
+
+// ═══════════════════════════════════════════════
+// 事件流模拟（与真实 on_event 事件一一对应）
+// ═══════════════════════════════════════════════
+const bus = { subs: [], emit(e) { this.subs.forEach(f => f(e)); } , on(f) { this.subs.push(f); } };
+
+function simulate(sc) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const run = async () => {
+    bus.emit({ type: "wf_start", name: sc.name });
+    let ti = 0;
+    const phaseOf = i => {
+      // 按任务索引就近映射 phase（演示用）
+      return sc.phases[Math.min(Math.floor(i / Math.ceil(sc.tasks.length / sc.phases.length)), sc.phases.length - 1)];
+    };
+    // 拓扑分层并行执行
+    let done = new Set();
+    let pending = new Set(sc.tasks.map(t => t.id));
+    while (pending.size) {
+      const ready = sc.tasks.filter(t => pending.has(t.id) &&
+        sc.deps.filter(d => d[1] === t.id).every(d => done.has(d[0])));
+      const batch = ready.length ? ready : [sc.tasks.find(t => pending.has(t.id))];
+      bus.emit({ type: "phase", title: phaseOf(batch[0] ? sc.tasks.indexOf(batch[0]) : 0) });
+      const settled = await Promise.all(batch.map(async t => {
+        pending.delete(t.id);
+        bus.emit({ type: "agent_start", label: t.label, model: t.model, phase: phaseOf(sc.tasks.indexOf(t)) });
+        bus.emit({ type: "log", msg: `▸ ${t.label} 开始执行 (${t.model})` });
+        await sleep(t.dur);
+        if (t.fail) {
+          bus.emit({ type: "agent_failed", label: t.label, error: t.fail });
+          bus.emit({ type: "log", msg: `✗ ${t.label} 失败: ${t.fail}`, cls: "err" });
+        } else {
+          bus.emit({ type: "agent_done", label: t.label, output: t.out, executionTime: (t.dur/1000).toFixed(1) });
+          bus.emit({ type: "log", msg: `✓ ${t.label} 完成 (${(t.dur/1000).toFixed(1)}s)`, cls: "ok" });
+        }
+        done.add(t.id);
+      }));
+    }
+    bus.emit({ type: "wf_done" });
+    bus.emit({ type: "log", msg: "◉ 工作流执行结束", cls: "ok" });
+  };
+  run();
+}
+
+// ═══════════════════════════════════════════════
+// 看板状态（与真实前端 useReducer 同构）
+// ═══════════════════════════════════════════════
+const ACCENTS = ["var(--brand)", "var(--info)", "var(--warn)", "var(--success)", "#c084fc", "#f472b6"];
+let state = {
+  running: false, phase: "— 未运行",
+  agents: new Map(),   // label -> {label, model, status, start, dur, out, error, accent, idx}
+  order: [],            // agent label 出现顺序
+  tasks: new Map(),    // id -> {id, subject, model, out, status, deps[]}
+  deps: [],
+  sc: null,
+};
+
+function reset(sc) {
+  state = { running: true, phase: "启动中", agents: new Map(), order: [],
+            tasks: new Map(sc.tasks.map(t => [t.id, { ...t, status: "blocked" }])),
+            deps: sc.deps.slice(), sc };
+  // 根任务立即可运行
+  state.tasks.forEach(t => { if (!state.deps.some(d => d.to === t.id)) t.status = "open"; });
+  clearLog();
+}
+
+bus.on(e => {
+  switch (e.type) {
+    case "wf_start":
+      reset(SCENARIOS[currentScenario]);
+      log("▶ workflow 开始: " + e.name, "info"); break;
+    case "phase":
+      state.phase = e.title; render(); break;
+    case "agent_start": {
+      if (!state.agents.has(e.label)) {
+        state.agents.set(e.label, { label: e.label, model: e.model, status: "running",
+          accent: ACCENTS[state.order.length % ACCENTS.length], start: performance.now(), out: "", error: "" });
+        state.order.push(e.label);
+      }
+      const a = state.agents.get(e.label); a.status = "running"; a.model = e.model;
+      // 地图：agent 对应 task 卡片（demo 里 label↔task 一一映射）
+      const tk = [...state.tasks.values()].find(t => t.label === e.label);
+      if (tk) tk.status = "running";
+      log(`▸ ${e.label} 开始 (${e.model})`);
+      render(); break;
+    }
+    case "agent_done": {
+      const a = state.agents.get(e.label);
+      if (a) { a.status = "done"; a.out = e.output || ""; a.dur = e.executionTime || ((performance.now()-a.start)/1000).toFixed(1); }
+      const tk = [...state.tasks.values()].find(t => t.label === e.label);
+      if (tk) { tk.status = "done"; tk.out = e.output; }
+      unlockAfter(tk ? tk.id : null);
+      log(`✓ ${e.label} 完成`, "ok"); render(); break;
+    }
+    case "agent_failed": {
+      const a = state.agents.get(e.label);
+      if (a) { a.status = "failed"; a.error = e.error || ""; a.dur = ((performance.now()-a.start)/1000).toFixed(1); }
+      const tk = [...state.tasks.values()].find(t => t.label === e.label);
+      if (tk) { tk.status = "failed"; unlockAfter(tk.id); }
+      log(`✗ ${e.label}: ${e.error}`, "err"); render(); break;
+    }
+    case "wf_done":
+      state.running = false; state.phase = "已完成"; render(); break;
+  }
+});
+
+function unlockAfter(id) {
+  // 上游全 done/failed 时下游才解锁
+  state.tasks.forEach(t => {
+    if (t.status !== "blocked") return;
+    if (state.deps.filter(d => d[1] === t.id).every(d => {
+      const up = state.tasks.get(d[0]);
+      return up && (up.status === "done" || up.status === "failed");
+    })) t.status = "open";
+  });
+}
+
+// ═══════════════════════════════════════════════
+// 地图视图渲染（cc-haha 布局语言：formation 区 + 泳道 + 贝塞尔虚线）
+// ═══════════════════════════════════════════════
+const MAP = { FORMATION_Y: 20, FORMATION_H: 190, LANE_Y: 250, LANE_W: 240, LANE_GAP: 20,
+              LANE_PAD: 32, TASK_W: 184, TASK_H: 84, ROW_GAP: 14, TASK_TOP_IN_LANE: 40, CANVAS_W_MIN: 900 };
+
+function depthOf(id) {
+  // 最长依赖路径（agentTeamsModel.taskDepths 的 JS 版）
+  const byId = Object.fromEntries([...state.tasks.values()].map(t => [t.id, t]));
+  const memo = {};
+  const calc = (i) => {
+    if (memo[i] !== undefined) return memo[i];
+    memo[i] = 0;
+    const deps = state.deps.filter(d => d[1] === i || d.to === i).map(d => d.from || d[0]).filter(Boolean);
+    memo[i] = deps.length ? 1 + Math.max(...deps.map(calc)) : 0;
+    return memo[i];
+  };
+  return calc(id);
+}
+
+function renderMap() {
+  const map = document.getElementById("map");
+  const tasks = [...state.tasks.values()];
+  const lanes = new Map();
+  tasks.forEach(t => { const d = depthOf(t.id); (lanes.get(d) || lanes.set(d, []).get(d)).push(t); });
+  const maxD = Math.max(...[...lanes.keys()], 0);
+  const laneCount = maxD + 1;
+  const laneW = MAP.LANE_W, laneGap = MAP.LANE_GAP, pad = MAP.LANE_PAD;
+  const naturalW = pad*2 + laneCount*laneW + (laneCount-1)*laneGap;
+  const width = Math.max(MAP.CANVAS_W_MIN, naturalW);
+  const maxRows = Math.max(...[...lanes.values()].map(l => l.length), 1);
+  const stackH = maxRows*(MAP.TASK_H+MAP.ROW_GAP) - MAP.ROW_GAP;
+  const laneH = MAP.TASK_TOP_IN_LANE*2 + stackH;
+  const startX = (width - (laneCount*laneW + (laneCount-1)*laneGap)) / 2 + pad;
+  const laneX = d => startX + d*(laneW+laneGap);
+  const laneBottom = MAP.LANE_Y + laneH;
+  const height = Math.max(MAP.FORMATION_Y + MAP.FORMATION_H, laneBottom + 40);
+
+  // agent 卡片：排成一行（formation 区），居中
+  const agents = state.order.map(l => state.agents.get(l));
+  const agentW = 172, pitch = 200;
+  const agentStart = width/2 - (agents.length-1)*pitch/2;
+  const agentY = MAP.FORMATION_Y + 16;
+  const agentFoot = agentY + 150; // 卡片底部中心（tether 起点）
+
+  let svg = "";
+  // 泳道背景
+  for (let d = 0; d < laneCount; d++) {
+    svg += `<rect class="lane-bg" x="${laneX(d)}" y="${MAP.LANE_Y}" width="${laneW}" height="${laneH}" rx="14"
+      fill="rgba(27,32,43,${d%2 ? .5 : .7})" stroke="var(--border)"/>`;
+    const ts = lanes.get(d) || [];
+    const doneN = ts.filter(t => t.status === "done").length;
+    const anyRun = ts.some(t => t.status === "running");
+    svg += `<text x="${laneX(d)+12}" y="${MAP.LANE_Y+18}" font-size="9.5" font-weight="800"
+      fill="${anyRun ? "var(--brand)" : "var(--text-2)"}" letter-spacing="1.2">
+      ${d===0?"根 任 务":d===maxD?"收 尾":"第 "+(d+1)+" 层"}</text>`;
+    svg += `<text x="${laneX(d)+laneW-12}" y="${MAP.LANE_Y+18}" font-size="10" fill="var(--text-3)" text-anchor="end" font-family="ui-monospace">${doneN}/${ts.length}</text>`;
+  }
+  // agent → formation bus 虚线（lead bus）
+  if (agents.length > 1) {
+    svg += `<line x1="${agentStart+agentW/2}" y1="${agentFoot}" x2="${agentStart+agentW/2}" y2="${agentFoot+22}"
+      stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="6 6"/>`;
+    svg += `<line x1="${agentStart+agentW/2}" y1="${agentFoot+22}" x2="${agentStart+(agents.length-1)*pitch+agentW/2}" y2="${agentFoot+22}"
+      stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="6 6"/>`;
+    agents.forEach((a, i) => {
+      svg += `<line x1="${agentStart+i*pitch+agentW/2}" y1="${agentFoot+22}" x2="${agentStart+i*pitch+agentW/2}" y2="${MAP.LANE_Y}"
+        stroke="var(--border)" stroke-width="1.5" stroke-dasharray="4 7"/>`;
+    });
+  }
+  // 依赖贝塞尔虚线（按卡片实际位置）
+  const cardPos = new Map(); // id -> {x, y} 卡片左上角
+  lanes.forEach((ts, d) => ts.forEach((t, row) => cardPos.set(t.id, {
+    x: laneX(d) + (laneW - MAP.TASK_W)/2,
+    y: MAP.LANE_Y + MAP.TASK_TOP_IN_LANE + row*(MAP.TASK_H + MAP.ROW_GAP),
+  })));
+  state.deps.forEach(([a, b]) => {
+    const pa = cardPos.get(a), pb = cardPos.get(b);
+    if (!pa || !pb) return;
+    const ta = state.tasks.get(a);
+    const x1 = pa.x + MAP.TASK_W, y1 = pa.y + MAP.TASK_H/2;
+    const x2 = pb.x, y2 = pb.y + MAP.TASK_H/2;
+    const satisfied = (ta.status === "done" || ta.status === "failed");
+    const col = satisfied ? "var(--success)" : "var(--border-strong)";
+    const mid = x1 + (x2 - x1)/2;
+    svg += `<path d="M ${x1},${y1} C ${mid},${y1} ${mid},${y2} ${x2-5},${y2}"
+      fill="none" stroke="${col}" stroke-width="${satisfied?2.5:2}" stroke-dasharray="7 7" opacity="${satisfied?.95:.7}"/>`;
+    svg += `<circle cx="${x2-4}" cy="${y2}" r="3" fill="${col}"/>`;
+  });
+  // tether：running agent 的 task 卡片（agent 脚部 → 卡片顶）
+  agents.forEach((a, i) => {
+    if (a.status !== "running") return;
+    const p = cardPos.get((state.tasks.find(t => t.label === a.label) || {}).id);
+    if (!p) return;
+    const cx = agentStart + i*pitch + agentW/2;
+    const tx = p.x + MAP.TASK_W/2, ty = p.y - 2;
+    svg += `<path d="M ${cx},${agentFoot+22} C ${cx},${MAP.LANE_Y+16} ${tx},${ty-30} ${tx},${ty}"
+      fill="none" stroke="${a.accent}" stroke-width="2.5" stroke-dasharray="8 6" opacity=".9"/>`;
+  });
+
+  // 任务卡片
+  let taskHtml = "";
+  lanes.forEach((ts, d) => {
+    ts.forEach((t, row) => {
+      const x = laneX(d) + (laneW - MAP.TASK_W)/2;
+      const y = MAP.LANE_Y + MAP.TASK_TOP_IN_LANE + row*(MAP.TASK_H+MAP.ROW_GAP);
+      const cls = t.status === "running" ? "running" : t.status === "done" ? "done" : t.status === "failed" ? "failed" : "blocked";
+      const pill = { running: ["running","运行中"], done: ["done","完成"], failed: ["failed","失败"], blocked: ["blocked","等待"], open: ["","待办"] }[t.status];
+      const aObj = state.agents.get(t.label);
+      const accent = aObj ? aObj.accent : "var(--brand)";
+      taskHtml += `<div class="task-card ${cls}" style="left:${x}px;top:${y}px;--accent:${accent}">
+        <div class="task-top"><span class="task-id">#${t.id} ${t.label}</span><span class="pill ${pill[0]}">${pill[1]}</span></div>
+        <div class="task-subject">${t.subject}</div>
+        <div class="task-foot"><span class="owner-av">${t.label.slice(0,2).toUpperCase()}</span>
+          <span class="dep">${state.deps.filter(x=>x.to===t.id||x[1]===t.id).map(x=>"#"+(x.from||x[0])).join(" ") || "根任务"}</span></div>
+        <div class="task-bar"><div style="width:${t.status==="running"?55:0}%"></div></div>
+      </div>`;
+    });
+  });
+
+  // agent 卡片
+  let agentHtml = "";
+  agents.forEach((a, i) => {
+    const st = a.status;
+    const stateText = st === "running" ? "执行中…" : st === "done" ? `完成 · ${a.dur}s` : st === "failed" ? "失败" : "待命";
+    agentHtml += `<div class="agent-card ${st}" style="left:${agentStart+i*pitch}px;top:${agentY}px;--accent:${a.accent}">
+      <div class="body">
+        <div class="agent-avatar">${a.label.slice(0,2).toUpperCase()}${st==="open"||st==="pending"?'<span class="agent-zz">zZ</span>':""}</div>
+        <div class="agent-name mono">${a.label}</div>
+        <div class="agent-state">${stateText}</div>
+        <div class="agent-prog"><div style="width:${st==="done"||st==="failed"?100:st==="running"?55:0}%"></div></div>
+        <div class="agent-meta">${a.model || "default"}${st==="done"?" · "+Math.round(a.dur)+"s":""}${st==="failed"?" · 失败":""}</div>
+      </div>
+    </div>`;
+  });
+
+  map.innerHTML =
+    `<div class="region-title" style="left:14px;top:10px">AGENTS</div>
+     <div class="region-title" style="left:14px;top:${MAP.LANE_Y-18}px">TASKS</div>
+     <svg class="wires" width="${width}" height="${height}">${svg}</svg>
+     ${agentHtml}${taskHtml}
+     <div style="position:absolute;left:14px;top:${height-14}px;font-size:9px;color:var(--text-3);font-family:ui-monospace">${state.running?"● LIVE":"○ END"} · ${state.sc.name}</div>`;
+  map.style.width = width + "px";
+  map.style.height = height + "px";
+}
+
+// ═══════════════════════════════════════════════
+// 看板视图渲染
+// ═══════════════════════════════════════════════
+function renderBoard() {
+  const agents = state.order.map(l => state.agents.get(l));
+  const buckets = { pending: [], running: [], done: [] };
+  let i = 0;
+  state.tasks.forEach(t => {
+    const a = state.agents.get(t.label);
+    const card = { label: t.label, model: a?.model || t.model, status: t.status,
+      out: t.out || a?.out || "", dur: a?.dur || "", error: a?.error || "", accent: a?.accent || ACCENTS[i++ % ACCENTS.length],
+      id: t.id };
+    if (t.status === "running") buckets.running.push(card);
+    else if (t.status === "done" || t.status === "failed") buckets.done.push(card);
+    else buckets.pending.push(card);
+  });
+  const html = c => c.map(x => `<div class="bcard ${x.status}" style="--accent:${x.accent}">
+      <div class="row1"><span class="lbl mono">#${x.id} ${x.label}</span>
+        <span class="pill ${x.status}">${x.status==="done"?"完成":x.status==="failed"?"失败":x.status==="running"?"运行中":x.status==="blocked"?"阻塞":"待办"}</span></div>
+      <div class="out">${x.out || x.error || "&nbsp;"}</div>
+      <div class="row2"><span>${x.model}</span><span>${x.dur ? x.dur+"s" : "—"}</span></div>
+    </div>`).join("");
+  document.getElementById("colPending").innerHTML = html(buckets.pending);
+  document.getElementById("colRunning").innerHTML = html(buckets.running);
+  document.getElementById("colDone").innerHTML = html(buckets.done);
+  document.getElementById("cntPending").textContent = buckets.pending.length;
+  document.getElementById("cntRunning").textContent = buckets.running.length;
+  document.getElementById("cntDone").textContent = buckets.done.length;
+}
+
+// ═══════════════════════════════════════════════
+// 顶栏 / 日志 / 主渲染
+// ═══════════════════════════════════════════════
+function render() {
+  document.getElementById("phasePill").textContent = state.phase;
+  const all = [...state.tasks.values()];
+  const done = all.filter(t => t.status === "done" || t.status === "failed").length;
+  document.getElementById("progressLabel").textContent = `${done}/${all.length || 0}`;
+  document.getElementById("progressFill").style.width = (all.length ? done/all.length*100 : 0) + "%";
+  if (!document.getElementById("kanbanView").classList.contains("hidden")) renderBoard();
+  else renderMap();
+}
+
+function clearLog() { document.getElementById("logpane").innerHTML = ""; }
+function log(msg, cls) {
+  const p = document.getElementById("logpane");
+  const t = new Date().toTimeString().slice(0,8);
+  p.insertAdjacentHTML("beforeend", `<div class="${cls||""}"><span class="t">${t}</span>${msg}</div>`);
+  p.scrollTop = p.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════
+// 交互
+// ═══════════════════════════════════════════════
+let currentScenario = "chain";
+document.getElementById("runBtn").onclick = () => {
+  currentScenario = document.getElementById("scenario").value;
+  render(); // 先清空（reset 在 wf_start 时发生）
+  simulate(SCENARIOS[currentScenario]);
+};
+const segM = document.getElementById("segMap"), segK = document.getElementById("segKanban");
+function setView(v) {
+  document.getElementById("mapView").classList.toggle("hidden", v === "kanban");
+  document.getElementById("kanbanView").classList.toggle("hidden", v !== "kanban");
+  segM.classList.toggle("on", v === "map"); segK.classList.toggle("on", v === "kanban");
+  render();
+}
+segM.onclick = () => setView("map");
+segK.onclick = () => setView("kanban");
+
+// 初始渲染一个空状态
+reset(SCENARIOS.chain); state.running = false; state.phase = "— 未运行";
+state.tasks.forEach(t => t.status = "blocked"); // 未运行时全部置灰
+document.getElementById("phasePill").textContent = "— 未运行";
+render();
+</script>
+</body>
+</html>

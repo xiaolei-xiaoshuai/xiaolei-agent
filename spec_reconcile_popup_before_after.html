@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>spec_reconcile 质检门弹窗——改前改后对比</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .header h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p { opacity: 0.6; font-size: 14px; }
+
+    .note {
+      max-width: 900px;
+      margin: 0 auto 32px auto;
+      padding: 16px;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      border-radius: 10px;
+      font-size: 13px;
+      color: #fbbf24;
+    }
+
+    .compare {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 24px;
+      overflow: hidden;
+    }
+
+    .panel.before { border-top: 4px solid #f87171; }
+    .panel.after { border-top: 4px solid #34d399; }
+
+    .panel h2 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      margin-left: auto;
+    }
+    .tag.before { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .tag.after { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+
+    .popup-box {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 13px;
+    }
+
+    .popup-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #f8fafc;
+    }
+
+    .question {
+      margin-bottom: 12px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 8px;
+      color: #cbd5e1;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .option-label {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: #e2e8f0;
+    }
+
+    .option-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: pre-wrap;
+    }
+
+    .option-desc.structured {
+      color: #34d399;
+      background: rgba(52, 211, 153, 0.05);
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(52, 211, 153, 0.15);
+    }
+
+    .missing-list {
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(248, 113, 113, 0.05);
+      border: 1px solid rgba(248, 113, 113, 0.15);
+      border-radius: 8px;
+    }
+
+    .missing-list h4 {
+      font-size: 12px;
+      color: #f87171;
+      margin-bottom: 6px;
+    }
+
+    .missing-item {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+      padding-left: 16px;
+      text-indent: -16px;
+    }
+
+    .missing-item::before { content: "• "; color: #f87171; font-weight: 700; }
+
+    .code-ref {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 6px;
+      border: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+
+    .summary {
+      max-width: 1100px;
+      margin: 32px auto 0 auto;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .summary h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: #34d399;
+    }
+
+    .summary ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .summary li {
+      font-size: 13px;
+      margin-bottom: 8px;
+      padding-left: 20px;
+      text-indent: -20px;
+      color: #cbd5e1;
+    }
+
+    .summary li::before { content: "▸ "; color: #34d399; font-weight: 700; }
+
+    .summary li b { color: #e2e8f0; }
+
+    .footer {
+      text-align: center;
+      margin-top: 32px;
+      opacity: 0.4;
+      font-size: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .compare { grid-template-columns: 1fr; }
+      body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>spec_reconcile 质检门弹窗——改前改后对比</h1>
+    <p>基于 react_core.py / middleware.py / verify_claim.py 代码阅读梳理</p>
+  </div>
+
+  <div class="note">
+    <b>说明：</b> 本页展示的是基于代码阅读（react_core.py:4013-4094、middleware.py:1054-1096、verify_claim.py:1293-1345）梳理出的弹窗内容对比。
+    我未修改过 spec_reconcile 弹窗代码（该部分已交由他人继续），因此<b>不是</b>从真实场景测试中截取的改前改后数据，而是结合代码逻辑还原的概念对比。
+  </div>
+
+  <div class="compare">
+    <!-- 改前 -->
+    <div class="panel before">
+      <h2>改前：弹窗只给结果 <span class="tag before">旧行为</span></h2>
+      <div class="popup-box">
+        <div class="popup-title">验证证据门</div>
+        <div class="question">⚠️ 验证未通过，是否继续？</div>
+        <div class="options">
+          <div class="option">
+            <div class="option-label">继续修复验证</div>
+            <div class="option-desc">再给一轮机会</div>
+          </div>
+          <div class="option">
+            <div class="option-label">就此收手</div>
+            <div class="option-desc">保留改动，任务标记为未完成</div>
+          </div>
+        </div>
+      </div>
+      <div class="code-ref">
+        代码出处：verify_claim.py → verification_issue() 返回 kind/message<br>
+        旧逻辑：message 直接落入弹窗正文，无 spec 缺项明细、无上一轮动作、无「继续修」会做什么
+      </div>
+    </div>
+
+    <!-- 改后 -->
+    <div class="panel after">
+      <h2>改后：结构化 FACTS（当前代码） <span class="tag after">新行为</span></h2>
+      <div class="popup-box">
+        <div class="popup-title">验证证据门 · 结构化 FACTS</div>
+        <div class="question">验证器最后一次运行是红的，且失败后没有再改文件，再给一轮机会</div>
+
+        <div class="missing-list">
+          <h4>【规格缺项】（来自 spec_reconcile classified，未命中 token）</h4>
+          <div class="missing-item">主入口函数 <span style="color:#94a3b8;">(category: deliverable, source: task_spec)</span></div>
+          <div class="missing-item">计算按钮点击绑定 <span style="color:#94a3b8;">(category: deliverable, source: task_spec)</span></div>
+          <div class="missing-item">结果展示区域 id="result" <span style="color:#94a3b8;">(category: html_element, source: task_spec)</span></div>
+        </div>
+
+        <div style="margin-top: 10px; padding: 8px; background: rgba(59, 130, 246, 0.05); border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.15);">
+          <div style="font-size: 12px; color: #60a5fa; margin-bottom: 4px;">【上一轮动作】</div>
+          <div style="font-size: 12px; color: #cbd5e1;">write_file(path="/Users/Admin/Desktop/calc.html", content="...") [成功]</div>
+        </div>
+
+        <div class="missing-list" style="background: rgba(16, 185, 129, 0.05); border-color: rgba(16, 185, 129, 0.15); margin-top: 10px;">
+          <h4 style="color: #34d399;">【继续修复将做什么】</h4>
+          <div class="missing-item" style="color: #cbd5e1;">针对缺项 主入口函数、计算按钮点击绑定、结果展示区域 id="result"（deliverable×3）：重写/补齐对应交付物内容，再重跑验证器与规格对账，全部落地后声明完成。</div>
+        </div>
+
+        <div class="options">
+          <div class="option">
+            <div class="option-label">继续修复验证</div>
+            <div class="option-desc structured">验证器最后一次运行是红的，且失败后没有再改文件，再给一轮机会
+
+【规格缺项】主入口函数(deliverable); 计算按钮点击绑定(deliverable); 结果展示区域 id="result"(html_element)
+
+【上一轮动作】write_file(...) [成功]
+
+【继续修复】针对缺项 主入口函数、计算按钮点击绑定、结果展示区域 id="result"（deliverable×3）：重写/补齐对应交付物内容，再重跑验证器与规格对账，全部落地后声明完成。</div>
+          </div>
+          <div class="option">
+            <div class="option-label">就此收手</div>
+            <div class="option-desc">保留改动，任务标记为未完成</div>
+          </div>
+        </div>
+      </div>
+      <div class="code-ref">
+        代码出处：react_core.py:4013 _attach_verification_blocked()<br>
+        • _verification_blocked_line(reason) → 归因一行句（P1-C，react_core.py:3954）<br>
+        • _spec_fail_detail(ctx) → spec_reconcile 未命中 token 列表 {category/token/source/found}（react_core.py:3969，数据源 middleware.py:1054）<br>
+        • _agent_last_action_summary(ctx) → 上一轮工具动作（react_core.py:3983）<br>
+        • _continue_fix_description(reason, fail_detail) → 「继续修」会做什么（react_core.py:4000）<br>
+        • ctx.clarification_options / ctx.clarification_question → CLI 侧消费渲染弹窗（react_core.py:4050, 4062）
+      </div>
+    </div>
+  </div>
+
+  <div class="summary">
+    <h3>改后弹窗相比改前多出的内容</h3>
+    <ul>
+      <li><b>为什么不满足（归因）：</b>不再只说「验证未通过」，而是按 kind 给出准确归因，如「验证器最后一次运行是红的，且失败后没有再改文件」（<i>_verification_blocked_line</i>）。</li>
+      <li><b>哪些具体条目不满足（规格缺项）：</b>列出 spec_reconcile 中 <code>found=false</code> 的 token，带 <code>category</code>（deliverable / html_element / …）和 <code>source</code>（task_spec / …），让用户一眼知道差哪几项。</li>
+      <li><b>上一轮做了什么：</b>显示最近一次工具调用的名称、关键参数（截断）与成败，避免用户忘自己上一轮改了哪里。</li>
+      <li><b>「继续修复」会做什么：</b>针对缺项给出下一步动作（重写/补齐对应交付物 → 重跑验证器与规格对账 → 全部落地后声明完成），选项 description 不再只是「再给一轮机会」。</li>
+      <li><b>选项描述结构化：</b>"继续修复验证" 的 description 把归因、缺项、上一轮动作、继续修计划完整贴在选项里，用户点之前就知道点下去会发生什么。</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    spec_reconcile 质检门弹窗对比 · 基于代码阅读梳理，非真实场景测试截图
+  </div>
+
+</body>
+</html>

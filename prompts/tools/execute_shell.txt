@@ -1,0 +1,92 @@
+Execute shell system commands.
+
+PURPOSE
+- Run file operations (cp/mv/mkdir), scripts, package managers (npm/pip/git), and system diagnostics.
+- Estimate project scope: `find <dir> -type f -name "*.py" | wc -l`, `du -sh <dir>`.
+- Run any non-Python command that needs the host shell.
+
+PARAMETERS
+- command (string, required): The shell command to run. Use absolute paths for all file/directory arguments.
+- mode (string, optional): "sandbox" (default, isolated filesystem) or "local" (real host filesystem, can access ~/Desktop and network). Default is sandbox.
+- timeout (integer, REQUIRED): 命令超时秒数（上限，非预期耗时）。**必须显式传**，例如 timeout: 120。
+  不传会被运行时拒绝（"缺少 timeout 参数"）——工具契约要求每个 execute_shell 调用都带 timeout（≤600）。
+
+WHEN TO USE
+- File operations: cp, mv, mkdir, rm (after confirming target path exists).
+- Running scripts: python script.sh, node index.js, etc.
+- Package management: npm install, pip install, git clone/pull.
+- Project scope estimation: file counts, directory sizes.
+
+WHEN NOT TO USE
+- Executing Python code → use execute_python instead.
+- Fetching web/API data → use fetch_url instead.
+- Reading file content → use read_file instead.
+- Do NOT run `cd` alone expecting the directory to persist across commands — each command starts fresh at the original cwd.
+
+GOOD EXAMPLE
+```
+execute_shell(command="pytest /repo/tests/test_auth.py", timeout=120)
+# → Absolute path + explicit timeout, clear intent, output returned directly.
+execute_shell(command="find /repo/src -name "*.py" | wc -l", timeout=60)
+# → Scope estimation, one-shot command with explicit timeout.
+```
+
+BAD EXAMPLE
+```
+execute_shell(command="cd /repo && pytest tests", timeout=120)
+# ❌ cd only affects this one command; next command starts at original cwd.
+execute_shell(command="rm /repo/src/auth.py")
+# ❌ Dangerous — confirm path exists first, and consider if deletion is really needed.
+execute_shell(command="python -c \"...\"" )
+# ❌ Use execute_python for Python code.
+execute_shell(command="mkdir -p ~/Desktop/game/src")
+# ❌ 漏传 timeout —— 运行时直接拒绝（"缺少 timeout 参数"），这条调用会失败。
+execute_shell(command="cat > /tmp/t.mjs <<'EOF'\nimport './engine_chess.js'\nEOF", timeout=30)
+# ❌ /tmp 脚本里相对 import → 在 /tmp 下解析 → MODULE_NOT_FOUND。
+# ✅ 改成绝对路径: import '/Users/me/proj/engine_chess.js'
+```
+
+RETURN VALUE
+- Command stdout/stderr and exit code. Output is returned directly — do NOT write to temp files to read output back.
+
+MUST (hard rules, not suggestions)
+- **每次调用都必须显式传 timeout**（秒，≤600）——这是硬契约，不传会被运行时拒绝。
+- 探查同一目标最多 2 次。第 3 次同 find/ls/grep 命令 = 原地空转，必须停下换方法或直接产出。
+- 引用路径 MUST 是真实存在的。命令目标路径查空/报错 "No such file or directory" 时，
+  第一反应是核对 <project_root> 注入的真实仓库根，不要换 ~ 前缀再试，不要用 search_history 绕。
+- 用绝对路径，避免 cd。✅ `pytest /repo/tests`  ❌ `cd /repo && pytest tests`
+  理由：cd 只作用于**这一条**命令的 shell，下一条命令又回到原 cwd —— 相对路径会指向
+  别处（"文件明明写了却查无此文件"的常见来源）。把目标路径写全，一条命令说清。
+  必须进目录才能跑时，`cd <dir> && <cmd>` 仅限**同一条**命令链，不要指望 cwd 会保留。
+- **把临时脚本写到 `/tmp` 时，脚本里 import/require 项目文件 MUST 用绝对路径**
+  （如 `import '/Users/me/proj/engine_chess.js'`、`require('/abs/proj/x.js')`）。
+  相对 import（`import './engine_chess.js'`）会相对 `/tmp` 解析 → `MODULE_NOT_FOUND`；
+  真实事故：agent 反复 `cat > /tmp/engine_test.mjs` 后相对 import，连败 3 次触发
+  "连续失败 3 次" 熔断，engine agent 试了 6 个脚本才跑通。
+  ✅ `import '/Users/me/proj/engine_chess.js'`（/tmp 脚本里写全项目文件绝对路径）
+  ❌ `import './engine_chess.js'`（/tmp 脚本里用相对路径 → 在 /tmp 下找不到）
+- 跑危险命令前 (rm/mv) 必须确认目标路径存在。
+
+Mode note
+- Default mode runs in a sandbox whose **cwd (/tmp/agent_sandbox) and HOME are redirected**,
+  but it **shares the host filesystem**: absolute host paths (/Users/..., project dirs,
+  task data files) ARE readable directly inside the sandbox — do not assume they are hidden.
+  Files you CREATE under the sandbox $HOME / sandbox cwd are NOT visible to the host's
+  ~/... afterwards; verify from the returned output/exit code itself; use mode=local only
+  when the command must write real host files or read the host's $HOME.
+- **引用数据文件前先确认真实文件名**（路径确认纪律）：报错 No such file / Errno 2 时，
+  多半是猜了不存在的路径 — 先 `ls <父目录>` 或 `os.listdir`/read_file 列出真实文件名
+  再引用，不要换个写法继续猜（连撞 N 次只会撞循环检测墙）。
+- Commands run in subprocess, auto-terminated at the timeout you pass (must be explicit; cap 600s).
+- Output is returned directly in the tool result — do NOT write to temp files to read output back.
+
+FILE ROLLBACK (via core.patches)
+- write_file/edit_file automatically back up every change to ~/.xiaolei/patches/ (.patch diff + .orig pre-change snapshot).
+- To roll back a file, run via this tool:
+    python -m core.patches restore latest        # most recent change
+    python -m core.patches restore <N>            # Nth most recent (1 = latest)
+    python -m core.patches restore <name-prefix>  # match by filename prefix
+  Add --force if the target file was modified again after the backup.
+- Rollback itself creates a new backup, so it is also reversible.
+- Only the latest 500 backup groups are kept; older ones are pruned automatically.
+- Backups only cover changes made via write_file/edit_file tools — direct shell edits (cp/mv/sed, etc.) are NOT backed up.

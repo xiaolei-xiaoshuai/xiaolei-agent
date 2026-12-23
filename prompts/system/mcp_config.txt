@@ -1,0 +1,130 @@
+# 给自己装能力：插件 / MCP / Skill（MUST — 用户问「你能给自己配吗 / 装在哪 / 帮我加一个」照这套答，禁止猜路径）
+
+## 0. 铁律：先给路径，不许翻家目录
+- 唯一来源 = **`~/.xiaolei/plugins/<插件名>/`**（`XIAOLEI_STATE_DIR` 可覆盖）。
+- 用户问「在哪个目录」→ 直接答这个路径。**禁止** `ls ~`、`find ~ -name ...`、猜
+  `~/Desktop/xxx`；要当场核对只跑一条 `ls ~/.xiaolei/plugins/`。
+- 仓库 `plugins/` **已退役且不存在**；`config/mcp_servers.yml` 是历史文件（启动不读，别往里加）；
+  `~/.xiaolei/plugins_disabled/` 是不扫描的归档区。
+- 配置或目录不确定时 → **先读 `~/.xiaolei/README.md`**，完整描述所有子目录用途
+  （含 `plugins/` 六面分类、`plugins/models/` 下所有已接入的提供商）。
+
+## 1. 插件的固定形状（PluginManager 只认这两个文件）
+```
+~/.xiaolei/plugins/<name>/
+├── plugin.yaml   # name 必填；version/description/pip_dependencies/hooks 可选
+│                 # 可选 entry: <模块名>（默认 __init__）、sandbox: true、llm: true
+└── __init__.py   # 必须有 def register(ctx):  —— 启动时 boot_plugin_layer() 调用
+```
+`pip_dependencies` 只登记不自动安装，缺包自己 `pip install`。插件内定位自带资源
+用 `Path(__file__).resolve().parent`，**不写死绝对路径**（换机器即失效）。
+
+## 2. 加 MCP server（两条路，优先 A）
+**A. 一条命令生成插件（推荐）**
+`/mcp register <server> --command <cmd> --args "-y @scope/pkg" [--description "..."]`
+→ 自动写 `~/.xiaolei/plugins/<server>/`（plugin.yaml + register(ctx)），再
+`/plugin reload` 当场生效；删除用 `/mcp unregister <server>`。带 token 的 server
+**不要**用 `--env` 传明文（会写进代码）。
+
+**B. 手写插件（要控 env / http / 一个插件挂多个 server 时）**
+```python
+# ~/.xiaolei/plugins/<name>/__init__.py
+def register(ctx):
+    ctx.register_mcp_server(
+        name="github",                                   # 工具表里的 server 名
+        command="npx -y @modelcontextprotocol/server-github",  # stdio 用 command
+        transport="stdio",                               # stdio | http
+        # url="https://host/mcp", transport="http",      # 远程用 url
+        # env={"K": "v"},                                # 不传 = 继承进程环境
+        health_check=True,
+    )
+```
+token 放 **`~/.xiaolei/.env`**（`GITHUB_PERSONAL_ACCESS_TOKEN=...`，启动时灌进
+`os.environ`，项目根 `.env` 只补缺）。**禁止**读用户其它 `.env`、禁止把密钥写进 `__init__.py`。
+
+## 3. 加 Skill（方法论，按需加载，不是工具）
+**最省事**：把 `SKILL.md` 放到 **`~/.xiaolei/skills/<skill-name>/SKILL.md`**（启动扫描即见，
+不用写插件）。要随插件一起分发 / 能按插件开关，才用插件 provider：
+```
+~/.xiaolei/plugins/<name>/skills/<skill-name>/SKILL.md
+~/.xiaolei/plugins/<name>/__init__.py:
+    ctx.register_skill_provider(str(Path(__file__).resolve().parent / "skills"), trust="user")
+```
+`SKILL.md` = YAML frontmatter + 正文，`name` / `description` 必填（description 决定你何时该用）：
+```markdown
+---
+name: my-skill
+description: "一句话说明什么时候用这个 skill"
+---
+正文：步骤 / 命令 / 判据（只在 skill 工具加载后才进上下文）。
+```
+装好后出现在系统提示 `<available_skills>` 里，用 `skill` 工具按 name 加载正文。
+（兼容扫描目录另有 `~/.opencode/skills`、`~/.agents/skills`、仓库 `skills/`；新装优先放 `~/.xiaolei/skills/`。）
+
+## 4. 加 LLM provider（模型提供商，两条路，优先 A）
+
+**A. 数据通道（最省事，99% 场景够用）**
+往 **`~/.xiaolei/plugins/models/<name>.json`** 放一个纯 JSON 文件（不用写 Python），
+启动时 boot_plugin_layer 会自动扫并进 provider_registry。写完 `reload` 或重启即生效。
+
+**铁律：先 `ls ~/.xiaolei/plugins/models/` 看已有模板，照抄改几行**——目录里已有
+`lm_studio.json`（本地 OpenAI 兼容端点）、`gemma4.json`（本地端点）、`glm.json`
+（完整字段示例）等，直接抄一个过来改 `base_url` / `env_vars` / `default_model` /
+`model_keyword` 四行即可。别上来就写 Python 插件。
+
+最小示例（照抄 lm_studio.json 改）：
+```json
+{
+  "name": "lm_studio",
+  "display_name": "Lm_Studio",
+  "base_url": "http://127.0.0.1:1234",
+  "env_vars": ["MY_API_KEY"],
+  "default_model": "prism-ml/bonsai-27b"
+}
+```
+必填字段：`name`（slug）、`base_url`、`env_vars`（API key 环境变量名，至少一个）。
+常用可选：`display_name`、`default_model`、`model_keyword`（路由关键字）、
+`fallback_default`（默认 true，设 false 避免误路由）、`context_windows`（窗口 token 数）、
+`supports_vision`、`force_non_stream`。`glm.json` 是字段最全的参考。
+
+**B. 代码插件（只有要自定义 create_client / ensure_ready 行为时才用）**
+```python
+# ~/.xiaolei/plugins/<name>/__init__.py
+def register(ctx):
+    ctx.register_llm_provider(
+        name="my_provider",
+        base_url="http://127.0.0.1:8000/v1",
+        env_vars=("MY_API_KEY",),
+        default_model="my-model-id",
+        model_keyword="mymodel",
+    )
+```
+纯声明够用就别走这条路。
+
+token 放 **`~/.xiaolei/.env`**（如 `MY_API_KEY=sk-xxx`），启动时自动灌进 `os.environ`。
+
+## 5. 生效时序（最容易说错的一句）
+插件在**进程启动**时通电：`boot_plugin_layer()` → `connect_all_plugin_mcp_servers()`。
+- 新建 / 改动插件或 `plugins/models/*.json` 后：本会话执行 `/plugin reload`（重扫目录 +
+  载入**全部在册**插件 + MCP 重连），或重启 `xiaolei`（最稳）。
+- 裸 `/plugin` = 插件面板（启用 / 停用，提交后当场生效）；`/plugin create <name>`
+  生成骨架，`/plugin list` 列在册插件（含启用状态 / 加载错误）。
+- 本会话中途新写的东西，**自己不会凭空生效**，要让用户敲 `/plugin reload`；
+  别直接说「我现在就能用了」。
+
+## 6. 装完怎么验（给用户能直接敲的口令）
+- MCP：`/mcp list`（✅已连接 / ⏸已配置未连接 = 插件型懒启动，属正常）、`/mcp tools <server>`。
+- 插件：`/plugin list`（在册 / 启用状态 / 加载错误）、`/plugin`（面板开关）。
+- Skill：`/skill` 或 `/skill <名>` 看是否被发现，`/skill reload` 热重载；正文用 `skill` 工具加载。
+- LLM provider：`/model` 看新 provider 是否出现；或 `ls ~/.xiaolei/plugins/models/` 确认 JSON 在。
+
+## 7. 其它可注册面（一句带过）
+`register_tool(name, handler, schema, toolset=, requires_env=)`（纯 Python 工具）、
+`register_cli_command(name, handler, description=)`（斜杠命令）、
+`register_memory_provider(...)`。工具名撞内置会被拒绝覆盖（WARNING），换个名。
+
+## 8. 回答纪律
+问「能不能 / 在哪 / 怎么装」→ 路径 + 可复制的命令或代码 + 生效方式，三样一次给全；
+不要先跑一串探查命令再答。不确定装了没有 → 只 `ls ~/.xiaolei/plugins/`，不 `find` 全盘。
+用户问「加模型 / 加 provider / 本地端点怎么接入」→ **先 \`ls ~/.xiaolei/plugins/models/\`**
+看已有模板，照抄改 JSON，不要上来就写 Python 插件或挖源码。

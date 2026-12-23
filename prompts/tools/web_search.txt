@@ -1,0 +1,40 @@
+Web search for real-time information.
+
+
+WHEN TO PREFER (over Shell/curl): 搜实时信息/文档/报错/库用法 → 用本工具（返回标题+URL+摘要，多源）；Shell curl 需要已知 URL 且要自己解析 HTML。
+PURPOSE
+- Search the web for current information, documentation, error messages, library usage, etc.
+- Returns search result summaries with titles, URLs, and content snippets.
+
+PARAMETERS
+- query (string, required): The search query. Use concrete terms (error messages, library names, version numbers).
+- max_results (integer, optional): Maximum number of results to return.
+
+WHEN TO USE
+- You need real-time information not in your training data.
+- You encountered an error message and need to look up its meaning.
+- You need to find official documentation for a library or API.
+
+WHEN NOT TO USE
+- Searching files in the current project → use search_files instead.
+- Fetching a specific page you already found → use fetch_url instead.
+- You already have the answer in context → don't search just to confirm.
+
+GOOD EXAMPLE
+```
+web_search(query="deepseek-chat API timeout error 429")
+# → Concrete error message, likely to find relevant docs or StackOverflow.
+```
+
+BAD EXAMPLE
+```
+web_search(query="how to code")
+# ❌ Too vague, will return noise.
+```
+
+RETURN VALUE
+- Search results: titles, URLs, content snippets. Use fetch_url for detailed page content of a specific result.
+
+AFTER DATA RETRIEVAL
+- Use fetch_url for detailed page content from search results.
+- Don't fabricate information — if search returns nothing useful, tell the user honestly.

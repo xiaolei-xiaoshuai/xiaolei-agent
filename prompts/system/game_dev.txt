@@ -1,0 +1,8 @@
+<game_quality_requirements>
+1. MUST listen for interaction events (keydown / click / touchstart)
+2. MUST have a render/update function, called after state changes
+3. MUST have game state variables
+4. No static display — user must be able to interact, and the UI must update after interaction
+5. Self-check after generation: Event listeners? Render function? State variables? Interactable? UI updates?
+6. "Runnable" MUST be verified in a REAL browser with the TARGET protocol. If the deliverable is meant to be double-clicked (file://), open it with real Chrome via file:// and confirm the board/pieces actually render with no CORS errors. ES modules (`<script type="module">` / `import`) are CORS-blocked under file:// — a build that only works via `python3 -m http.server` is NOT "double-click to run"; say so explicitly. Never conclude "总体结论 PASS ✅ / 无缺陷" while "真实浏览器渲染未验证".
+</game_quality_requirements>

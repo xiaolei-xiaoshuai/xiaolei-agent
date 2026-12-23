@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CLI 弹窗文字被横向截断 · 修复前后对比</title>
+<style>
+  :root{
+    --bg:#0d1117;--term:#0f141c;--term-2:#131b26;--line:#263244;
+    --ink:#d7e0ee;--dim:#7c8aa3;--accent:#5b8cff;--bad:#ff6b6b;--good:#36d399;
+    --sel:#2b4a7d;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:radial-gradient(1000px 500px at 50% -10%,#162030,var(--bg) 65%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:26px 18px 60px;min-height:100vh;}
+  .wrap{max-width:1240px;margin:0 auto;}
+  h1{font-size:23px;margin:0 0 8px;}
+  header p{color:var(--dim);font-size:13px;line-height:1.75;margin:0;max-width:920px;}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#9ec5ff;}
+
+  .toolbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:18px 0 16px;
+    background:var(--term-2);border:1px solid var(--line);border-radius:12px;padding:12px 15px;}
+  .toolbar input[type=range]{accent-color:var(--accent);width:230px;}
+  .toolbar .w{font:12px ui-monospace,Menlo,monospace;color:#9ec5ff;min-width:88px;}
+  .toolbar .hint{margin-left:auto;color:var(--dim);font-size:12px;}
+
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:900px){.compare{grid-template-columns:1fr;}}
+  .case{background:var(--term-2);border:1px solid var(--line);border-radius:16px;padding:14px;}
+  .case.bad{border-color:rgba(255,107,107,.35);}
+  .case.good{border-color:rgba(54,211,153,.35);}
+  .case-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;gap:8px;}
+  .case-head h2{font-size:15px;margin:0;}
+  .tag{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;}
+  .tag.bad{background:rgba(255,107,107,.13);color:var(--bad);border:1px solid rgba(255,107,107,.3);}
+  .tag.good{background:rgba(54,211,153,.13);color:var(--good);border:1px solid rgba(54,211,153,.3);}
+
+  .term{background:var(--term);border:1px solid #2a3443;border-radius:10px;overflow:hidden;width:100%;}
+  .term-bar{height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#171f2b;
+    border-bottom:1px solid #2a3443;color:#8493ac;font-size:10px;}
+  .term-bar .dot{width:8px;height:8px;border-radius:50%;background:#3a465c;}
+  .term-body{padding:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC",monospace;
+    overflow:hidden;min-height:300px;}
+  .q{color:#c6d4ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px;}
+  .rule{color:#3d4c63;letter-spacing:-1px;white-space:nowrap;overflow:hidden;}
+  .opt{color:#c6d4ea;}
+  .opt.first{background:var(--sel);color:#fff;}
+  .opt .box{color:#8fa5c8;}
+  /* 修改前：单行 + 不换行 → 超出宽度被直接裁掉 */
+  .before .opt{white-space:nowrap;overflow:hidden;text-overflow:clip;}
+  /* 修改后：折行 + 续行缩进 → 任意宽度完整 */
+  .after .opt{white-space:pre-wrap;overflow-wrap:anywhere;}
+  .after .opt .cont{padding-left:4ch;display:block;}
+  .hint{color:#6f7f99;margin-top:8px;white-space:nowrap;overflow:hidden;}
+  .note{margin-top:10px;font-size:11px;border-radius:7px;padding:7px 10px;line-height:1.55;}
+  .note.bad{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);color:#ffb2b2;}
+  .note.good{background:rgba(54,211,153,.09);border:1px solid rgba(54,211,153,.28);color:#a9e9cf;}
+
+  .legend{margin-top:22px;background:var(--term-2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;}
+  .legend h2{font-size:13px;margin:0 0 12px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+  pre{margin:0;padding:12px;background:#0b1017;border:1px solid var(--line);border-radius:8px;
+    font:11px/1.6 ui-monospace,Menlo,Consolas,monospace;color:#c4d1e6;white-space:pre-wrap;word-break:break-word;}
+  pre.b{border-color:rgba(255,107,107,.28);}
+  pre.g{border-color:rgba(54,211,153,.28);}
+  .r{color:#ff9d9d}.gr{color:#8ce7bd}.cm{color:#69778f}
+  footer{margin-top:20px;color:var(--dim);font-size:11.5px;line-height:1.8;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>CLI 弹窗文字被横向截断 · 修复前后对比</h1>
+    <p>
+      复现自你发的截图：<code>cli/pt_app.py</code> 把每个选项渲染成<strong>单行</strong>，终端不够宽时文字被直接裁掉，
+      必须<strong>手动拉宽窗口</strong>才能看全。下面拖动滑块改变终端宽度——左侧始终被截断，右侧自动折行、任意宽度都完整。
+    </p>
+  </header>
+
+  <div class="toolbar">
+    <label for="w">终端宽度</label>
+    <input type="range" id="w" min="50" max="160" value="70" />
+    <span class="w" id="wv">70 列</span>
+    <span class="hint">← 拖动对比：左侧被裁 / 右侧自动折行</span>
+  </div>
+
+  <div class="compare">
+    <section class="case bad">
+      <div class="case-head">
+        <h2>修改前 <span style="color:var(--dim);font-weight:400;font-size:11px">现状 · 单行渲染</span></h2>
+        <span class="tag bad" id="tagB">需拉宽窗口才显示全</span>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>Terminal — <span class="wc">70</span> 列</div>
+        <div class="term-body before" id="bodyB"></div>
+      </div>
+      <div class="note bad">⛔ 选项文本是单行，超出终端宽度的部分被裁掉。你截图里「5 分钟拉伸/深蹲 → …」后面的内容就是这样丢的——只有把窗口拉宽才出现。</div>
+    </section>
+
+    <section class="case good">
+      <div class="case-head">
+        <h2>修改后 <span style="color:var(--dim);font-weight:400;font-size:11px">优化方案 · 自动折行</span></h2>
+        <span class="tag good">任意宽度完整显示</span>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>Terminal — <span class="wc">70</span> 列</div>
+        <div class="term-body after" id="bodyA"></div>
+      </div>
+      <div class="note good">✅ 用已有的 <code>_wrap_disp</code> 按显示宽度折行，续行缩进对齐；面板高度按折行后的行数计算，超长时面板内部上下滚动——不用再拖窗口。</div>
+    </section>
+  </div>
+
+  <div class="legend">
+    <h2>对应代码差异（cli/pt_app.py）</h2>
+    <div class="grid2">
+      <pre class="b"><span class="cm"># 修改前：一条选项 = 一行，超宽就裁</span>
+<span class="r">row = f"  {box} {item}"</span>
+lines.append(HTML(...))       <span class="cm"># 多选路径</span>
+
+<span class="cm"># 方块路径更明确：直接 ellipsize</span>
+if _disp_width(row) &gt; width:
+    <span class="r">row = _ellipsize_disp(row, width)</span>
+
+<span class="cm"># 高度按"选项个数"算，没算折行 → 裁</span>
+h = min(len(items) + 3, 18)</pre>
+      <pre class="g"><span class="cm"># 修改后：折行 + 续行缩进 + 高度按实际行数</span>
+prefix = f"  {box} "
+cont = " " * _disp_width(prefix)
+<span class="gr">for j, seg in enumerate(_wrap_disp(item, width - len(prefix))):
+    line = prefix + seg if j == 0 else cont + seg
+    lines.append(HTML(...))</span>
+
+<span class="cm"># 方块路径：label/desc 折行，选中态覆盖所有续行</span>
+<span class="gr">segs = _wrap_disp(row, width)</span>
+
+<span class="cm"># 高度按折行后总行数，超出则面板内滚动</span>
+h = min(total_rendered_lines, term_height - 6)</pre>
+    </div>
+  </div>
+
+  <footer>
+    真实复现：PTY 启动 <code>./.venv/bin/python cli.py</code>，输入裸 <code>/orchestrate</code>，注入你截图里的三个长方案。
+    70 列时选项被裁到「自然光」/「最重要」/「不做任何决策」就断了；120 列仍不完整；拉到约 160 列才全部显示。
+    这正是你说的「弹窗大小卡得太死，得自己拉长画面才会显示」。演示中拖动上方滑块可实时看到两侧差异。
+  </footer>
+</div>
+
+<script>
+  // 你截图里的真实选项文案
+  const OPTS = [
+    "方案A「清醒优先」：起床 → 喝 300ml 温水 → 拉开窗帘晒 5 分钟自然光 → 5 分钟拉伸/深蹲 → 洗漱 → 简单早餐（蛋白质+碳水）→ 写下今天最重要的 1 件事。",
+    "方案B「效率优先」：起床 → 冷水洗脸 → 不看手机先做 25 分钟最重要的事（番茄钟）→ 再洗漱吃早餐 → 花 3 分钟排今天 3 个任务优先级。",
+    "方案C「低耗能版」（睡不够/状态差时用）：起床 → 温水 + 洗脸 → 不做任何决策，只做一件 10 分钟内的机械小事（收拾桌面/整理待办）→ 吃早餐 → 出门前再决定今天要不要加码。",
+    "✎ 自定义输入",
+  ];
+  const Q = " 早上起来该做什么—三个方案，直接给你：  SPACE 勾选 · 打字即其他 · ENTER 提交 · ESC 取消";
+  const BOX = "[ ] ";
+
+  const el = (id)=>document.getElementById(id);
+  function render(){
+    const cols = +el("w").value;
+    el("wv").textContent = cols + " 列";
+    document.querySelectorAll(".wc").forEach(x=>x.textContent=cols);
+
+    const qHtml = `<div class="q" style="max-width:${cols}ch">${Q}</div>`;
+
+    // 修改前：单行不换行，容器按列数限宽 → 超出被裁
+    const beforeRows = OPTS.map((o,i)=>{
+      const text = BOX + o;
+      return `<div class="opt ${i===0?'first':''}" style="max-width:${cols}ch">${text}</div>`;
+    }).join("");
+
+    // 修改后：按列数折行，续行缩进 4ch，模拟 _wrap_disp 的显示宽度
+    const afterRows = OPTS.map((o,i)=>{
+      const width = Math.max(8, cols - 4);
+      let line="", w=0, lines=[];
+      for(const ch of o){
+        const cw = /[\u4e00-\u9fff\uff00-\uffef]/.test(ch)?2:1;
+        if(w+cw>width){ lines.push(line); line=ch; w=cw; }
+        else { line+=ch; w+=cw; }
+      }
+      lines.push(line);
+      const body = lines.map((seg,j)=> j===0 ? `<span>${BOX}${seg}</span>` : `<span class="cont">${seg}</span>`).join("");
+      return `<div class="opt ${i===0?'first':''}">${body}</div>`;
+    }).join("");
+
+    const tail = `<div class="rule" style="max-width:${cols}ch">──────────────────────────</div><div class="hint">SPACE 勾选 · ENTER 提交 · ESC 取消</div>`;
+    el("bodyB").innerHTML = qHtml + beforeRows + tail;
+    el("bodyA").innerHTML = qHtml + afterRows + tail;
+
+    el("tagB").textContent = cols < 150 ? `需拉宽窗口才显示全（当前 ${cols} 列）` : "恰好能显示全";
+  }
+  el("w").addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>

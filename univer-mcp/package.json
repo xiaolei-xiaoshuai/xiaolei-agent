@@ -1,0 +1,27 @@
+{
+    "name": "univer-mcp",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "MCP server that operates Univer spreadsheets (create/modify/read/save) via @univerjs/core + preset-sheets-core",
+    "bin": {
+        "univer-mcp": "dist/index.js"
+    },
+    "main": "dist/index.js",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "start": "node dist/index.js",
+        "mcp": "node dist/index.js",
+        "dev": "tsc -w -p tsconfig.json"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.17.0",
+        "@univerjs/core": "^1.5.2",
+        "@univerjs/preset-sheets-core": "^1.5.2",
+        "@univerjs/themes": "^1.5.2"
+    },
+    "devDependencies": {
+        "typescript": "^5.9.0",
+        "@types/node": "^22.0.0"
+    }
+}

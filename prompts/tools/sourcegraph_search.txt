@@ -1,0 +1,55 @@
+Search public open-source code across all of GitHub/GitLab/Bitbucket via Sourcegraph (GraphQL API).
+
+
+WHEN TO PREFER (over Shell/grep): 查开源库/框架/API 在别的项目里怎么用的 → 用本工具（跨 GitHub/GitLab，支持 repo:/lang:/file: 过滤）；Shell grep 只能搜本地仓库，搜不到外部代码。
+PARAMETERS
+- query (string, required): Sourcegraph search syntax (literal or regex match in file content). Examples: 'pattern', 'pattern file:*.go', 'pattern repo:^github\.com/myorg/', 'pattern lang:python'. Combine freely.
+- max_results (integer, optional): Caps how many files are returned (default 10, max 20).
+
+WHEN TO USE:
+- You need to find how a library/framework/API is used in the wild, not just in the current repo.
+- You need to locate an implementation pattern in a large public project (e.g. "how does Django handle migrations").
+- You need to cross-reference a function or class name across multiple repos to understand conventions.
+- The answer is NOT in the current codebase — it's in external public code.
+
+DO NOT USE:
+- For searching files in the current project — use search_files (glob or content) instead.
+- For searching the web generally — use web_search instead.
+- For repos that are private or behind auth (Sourcegraph public index only covers public repos).
+
+QUERY FORMAT (Sourcegraph search syntax, not plain regex):
+- 'pattern' — literal or regex match in file content.
+- 'pattern file:*.go' — restrict to Go files.
+- 'pattern repo:^github\.com/myorg/' — restrict to a specific repo or org.
+- 'pattern lang:python' — restrict by language.
+Combine freely: 'func main repo:^github\.com/ file:main.go lang:go'.
+
+RESULT FORMAT:
+- Returns repo/path:line: preview (up to 3 line-matches per file).
+- max_results caps how many files are returned (default 10, max 20).
+
+NOTES:
+- This tool hits a public network API (sourcegraph.com). No API key required for public repos.
+- Results are static snapshots — the code may have changed since the index was updated.
+- If the query returns "未找到匹配内容", try broadening (remove file/lang filters) or rephrasing the pattern.
+
+RETURN VALUE
+- List of matches in format repo/path:line: preview (up to 3 line-matches per file), capped by max_results.
+
+GOOD EXAMPLE
+```
+sourcegraph_search(query="func main repo:^github\.com/ file:main.go lang:go", max_results=5)
+# ✅ 用 Sourcegraph 语法，限定 Go 语言和 main.go，返回 5 个仓库的匹配行。
+```
+
+BAD EXAMPLE
+```
+sourcegraph_search(query="优化")
+# ❌ 用中文泛词且无 Sourcegraph 语法，几乎匹配不到有用结果；也试图在当前项目搜索（应用 search_files）。
+```
+
+MUST (hard rules, not suggestions)
+- 查询必须用 Sourcegraph search 语法，不是普通正则或中文泛词。
+- 只搜索公开仓库，不搜私有或需认证的仓库。
+- 搜索当前项目代码时，必须用 search_files（glob 或内容搜索），不要用 sourcegraph_search（旧名 search_code 已并入 search_files）。
+- 搜索 web 一般信息时，必须用 web_search，不要用 sourcegraph_search。

@@ -1,0 +1,52 @@
+Create a new file and write complete content.
+
+PURPOSE
+- Create a brand-new file with complete content (scripts, HTML pages, reports, configs, etc.).
+- content must be the FULL file content — never truncated, never use placeholders like "// TODO: fill in later" or "…".
+
+PARAMETERS
+- path (string, required): Absolute path for the new file under <project_root>. MUST use real absolute path, never `~`.
+- content (string, required): Complete file content. Must be valid and runnable as-is.
+
+WHEN TO USE
+- Creating a new file that doesn't exist yet.
+- Writing a complete script, HTML page, report, or config file from scratch.
+
+WHEN NOT TO USE
+- Editing only a few lines of an EXISTING file → use edit_file instead, do NOT rewrite the whole file.
+- Overwriting an existing file when you only need a small change → use edit_file.
+
+GOOD EXAMPLE
+```
+write_file(path="/repo/src/report.py", content="#!/usr/bin/env python3\n\"\"\"Daily report generator.\"\"\"\n\ndef main():\n    print("Report generated")\n\nif __name__ == "__main__\":\n    main()\n")
+# → Complete, runnable file. No placeholders.
+```
+
+BAD EXAMPLE
+```
+write_file(path="/repo/src/report.py", content="#!/usr/bin/env python3\n# TODO: implement this\n")
+# ❌ Placeholder, not complete or runnable.
+write_file(path="~/Desktop/report.py", content="...")
+# ❌ ~ prefix, and truncated content.
+```
+
+RETURN VALUE
+- Confirmation that the file was written, or an error if path is invalid / permission denied.
+
+MUST (hard rules, not suggestions)
+- content is the COMPLETE content of the file, must not be truncated or use placeholders.
+- Editing only a few lines of an existing file → use edit_file, do not rewrite the entire file.
+- Creating new file → use write_file. Do NOT use write_file for edits.
+
+BACKUP & ROLLBACK
+- Every successful write_file automatically saves a backup to ~/.xiaolei/patches/:
+  - `<timestamp>_<session>_<path_sha8>.patch` — human-readable unified diff.
+  - `<timestamp>_<session>_<path_sha8>.orig` — exact pre-write snapshot (single source of truth for rollback).
+- To roll back a file to its pre-write state, run via execute_shell:
+    python -m core.patches restore latest        # most recent write
+    python -m core.patches restore <N>            # Nth most recent (1 = latest)
+    python -m core.patches restore <name-prefix>  # match by filename prefix
+  Add --force if the target file was modified again after the backup.
+- Rollback itself creates a new backup (of the current content before restoring), so it is also reversible.
+- Only the latest 500 backup groups are kept; older ones are pruned automatically.
+- Backups only cover changes made via write_file/edit_file tools — direct shell edits (cp/mv/sed, etc.) are NOT backed up.

@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "claude-code-local": "github:NanmiCoder/cc-haha"
+  }
+}

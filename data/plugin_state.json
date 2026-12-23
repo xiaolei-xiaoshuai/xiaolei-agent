@@ -1,0 +1,8 @@
+{
+  "enabled_plugins": [
+    "agnes",
+    "github_mcp",
+    "test_mcp_servers"
+  ],
+  "enabled_skills": []
+}

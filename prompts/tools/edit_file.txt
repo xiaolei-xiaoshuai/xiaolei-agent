@@ -1,0 +1,58 @@
+Precise string replacement to modify specific content in a file.
+
+PURPOSE
+- Make targeted edits to an existing file by replacing an exact substring.
+- Ideal for fixing a bug, changing a constant, renaming a symbol, or editing a small block.
+
+PARAMETERS
+- path (string, required): Absolute path to the existing file under <project_root>. MUST use real absolute path, never `~`.
+- old_string (string, required): The exact text to replace. Must match the file content exactly (including indentation/whitespace).
+- new_string (string, required): The replacement text. Pass an empty string "" to delete old_string.
+- replace_all (boolean, optional): If true, replace every occurrence of old_string. Default false.
+
+WHEN TO USE
+- You need to change a specific block in a file you have already read.
+- You know the exact current text and the exact replacement text.
+
+WHEN NOT TO USE
+- Creating a new file → use write_file instead.
+- You haven't read the file yet → read_file first, then edit_file.
+- old_string doesn't uniquely match (too short / appears multiple times) → provide more surrounding context to ensure a unique match.
+
+GOOD EXAMPLE
+```
+edit_file(path="/repo/src/auth.py",
+  old_string="def login(user):\n    return check(user)\n",
+  new_string="def login(user):\n    if not user:\n        raise ValueError('user required')\n    return check(user)\n")
+# → old_string has enough surrounding context to match uniquely.
+```
+
+BAD EXAMPLE
+```
+edit_file(path="/repo/src/auth.py", old_string="x = 1", new_string="x = 2")
+# ❌ "x = 1" may appear many times → ambiguous match, will fail.
+edit_file(path="/repo/src/auth.py", old_string="def login(user):\n    return check(user)\n", new_string="def login(user):\n    # TODO\n")
+# ❌ Replaces working code with placeholder — incomplete edit.
+```
+
+RETURN VALUE
+- Confirmation that the replacement was applied, or an error if old_string doesn't match uniquely / path not found.
+
+MUST (hard rules, not suggestions)
+- old_string must exactly match file content (including indentation/whitespace).
+- old_string must provide enough surrounding context to ensure unique match.
+- Supports replace_all parameter for batch replacement.
+- Creating new file → use write_file.
+
+BACKUP & ROLLBACK
+- Every successful edit_file automatically saves a backup to ~/.xiaolei/patches/:
+  - `<timestamp>_<session>_<path_sha8>.patch` — human-readable unified diff.
+  - `<timestamp>_<session>_<path_sha8>.orig` — exact pre-edit snapshot (single source of truth for rollback).
+- To roll back a file to its pre-edit state, run via execute_shell:
+    python -m core.patches restore latest        # most recent edit
+    python -m core.patches restore <N>            # Nth most recent (1 = latest)
+    python -m core.patches restore <name-prefix>  # match by filename prefix
+  Add --force if the target file was modified again after the backup.
+- Rollback itself creates a new backup (of the current content before restoring), so it is also reversible.
+- Only the latest 500 backup groups are kept; older ones are pruned automatically.
+- Backups only cover changes made via write_file/edit_file tools — direct shell edits (cp/mv/sed, etc.) are NOT backed up.

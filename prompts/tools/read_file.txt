@@ -1,0 +1,50 @@
+Read file content or browse directory structure.
+
+PURPOSE
+- Read the full content of a UTF-8 TEXT file, or a partial range (offset/limit).
+- List the contents of a directory (pass a directory path instead of a file path).
+- Binary / non-UTF-8 files (including images and PDFs) are NOT decoded by this tool: it rejects them with a diagnostic. Images are handled through the vision/multimodal image channel, not by text extraction here; to inspect raw bytes use execute_shell (e.g. `file`, `xxd`).
+
+PARAMETERS
+- path (string, required): Absolute path to the file or directory. MUST use the real absolute path under <project_root>, never `~`.
+- offset (integer, optional): Start line number (1-indexed) for partial reading.
+- limit (integer, optional): Number of lines to read for partial reading.
+
+WHEN TO USE
+- You need the exact content of a specific file you already located.
+- You want to confirm the current state of a file you just edited.
+- You need to list files inside a directory (pass the directory path).
+
+WHEN NOT TO USE
+- Do NOT re-read the same file 2+ times without writing any output — that's spinning in place; switch to another file or produce output.
+- Do NOT read a file just to "confirm what you already read" — reuse what you already have.
+- For searching file contents across many files, use search_files (grep mode) instead of reading files one by one.
+- Images / PDFs / any binary file → read_file cannot extract text or decode them; use the vision/multimodal image channel, or execute_shell (`file`/`xxd`) for byte inspection.
+
+GOOD EXAMPLE
+```
+read_file(path="/repo/src/auth.py")
+# → Use the returned content to understand the auth flow, then decide next step.
+```
+
+BAD EXAMPLE
+```
+read_file(path="~/src/auth.py")        # ❌ ~ expands to home dir, not project root
+read_file(path="/repo/src/auth.py")    # ❌ then read_file(path="/repo/src/auth.py") again without writing anything
+```
+
+RETURN VALUE
+- File content as text, or directory listing. If path doesn't exist, returns an error with the real <project_root> — use that, don't retry with `~`.
+
+MUST (hard rules, not suggestions)
+- 同一文件已读 2 次还没写入任何产出 = 原地打转，禁止再读，必须换下一个文件或立即产出结果。
+- 读着读着发现自己在"确认已有内容"（已读过的文件再读一次）→ 停，直接复用已有内容。
+- 路径 MUST 真实存在。报错 "No such file" 时核对 <project_root> 真实仓库根，不要换 ~ 前缀再试。
+  ✅ `read_file /真实仓库根/core/foo.py`  ❌ `read_file ~/foo.py`（~ 展开到用户家目录，通常不是仓库根）
+
+FAILURE RECOVERY (连续失败 ≥3 次应按本节换方法)
+- path 不存在 → 改用 `search_files` 定位正确路径，再读取；不要盲目重试同一路径
+- 权限不足 → 改用 `execute_shell` 以 `cat`/`ls` 读取（sandbox 外）
+- 参数错误（offset/limit 越界）→ 读本工具说明，修正参数后重试
+- 路径带 `~` → 展开为真实绝对路径，不要用 `~` 前缀
+- 工具被判定 dead_tool → 停止硬试，改用 search_files 或 execute_shell 替代方案

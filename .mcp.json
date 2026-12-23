@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "univer": {
+      "command": "node",
+      "args": [
+        "/Volumes/应用及项目扩展/小雷版agent/univer-mcp/run.mjs"
+      ]
+    },
+    "agent-browser": {
+      "command": "agent-browser",
+      "args": ["mcp", "--tools", "core", "--no-webmcp"],
+      "env": {
+        "AGENT_BROWSER_SESSION": "xiaolei",
+        "AGENT_BROWSER_RESTORE": "xiaolei-stable",
+        "AGENT_BROWSER_HEADLESS": "1"
+      }
+    },
+    "computer": {
+      "command": "/Volumes/应用及项目扩展/小雷版agent/.venv/bin/python",
+      "args": ["/Volumes/应用及项目扩展/小雷版agent/computer-mcp/server.py"]
+    }
+  },
+  "disabledMcpServers": [
+    "playwright"
+  ]
+}

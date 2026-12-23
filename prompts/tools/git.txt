@@ -1,0 +1,44 @@
+Git version control operations.
+
+PURPOSE
+- Perform Git operations: status, diff, log, commit, branch, etc.
+- Inspect repository state before making changes.
+
+PARAMETERS
+- command (string, required): The Git command to run (e.g. "git status", "git diff", "git log --oneline -10").
+- cwd (string, optional): Working directory for the Git command. Defaults to <project_root>.
+
+WHEN TO USE
+- Before commit: check `git status`, `git diff`, `git log` to understand current state.
+- Reviewing change history: `git log` to see past commits and their messages.
+- Checking uncommitted changes: `git diff` to see what's been modified.
+
+WHEN NOT TO USE
+- Do not modify git config, do not force-push, do not create empty commits.
+- For GitHub PR/issues/releases → use `gh` command instead.
+- You haven't read the files you're about to commit → read_file first, then commit.
+
+GOOD EXAMPLE
+```
+execute_shell(command="git status")
+# → See which files are modified, staged, or untracked.
+execute_shell(command="git diff --stat")
+# → See summary of changes in working tree.
+```
+
+BAD EXAMPLE
+```
+execute_shell(command="git push --force")
+# ❌ Force-push is prohibited.
+execute_shell(command="git commit --allow-empty -m 'empty'")
+# ❌ Empty commits are prohibited.
+```
+
+RETURN VALUE
+- Git command output (status, diff, log, etc.) as text.
+
+MUST (hard rules, not suggestions)
+- Before commit, check git status, git diff, git log.
+- Do not modify git config, do not force-push, do not create empty commits.
+- Use gh command for GitHub PR/issues/releases.
+- Use absolute paths for any file arguments in Git commands.

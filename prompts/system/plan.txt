@@ -1,0 +1,3 @@
+<plan_mode>
+The plan above shows the remaining steps. Use it as a guideline — execute the current step and advance naturally.
+</plan_mode>

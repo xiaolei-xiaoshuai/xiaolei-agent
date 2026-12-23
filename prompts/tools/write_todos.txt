@@ -1,0 +1,47 @@
+Maintain your task plan here. For long multi-step tasks.
+
+PURPOSE
+- Declare and track your step-by-step plan for long multi-step tasks.
+- Mark steps as completed/in_progress/pending as you progress.
+- When all steps are completed, this declares the objective achieved.
+
+PARAMETERS
+- todos (array, required): List of todo items, each with {content, status}.
+  - content: Short description of the step.
+  - status: "pending" / "in_progress" / "completed".
+
+WHEN TO USE
+- Early on in a long multi-step task: call write_todos to declare your step plan.
+- After completing each step: call write_todos again to mark it completed and set the next step in_progress.
+- When ALL steps are done: mark every todo completed — this declares the objective achieved.
+
+WHEN NOT TO USE
+- Simple single-step tasks → no need, just do the work.
+- You haven't started the task yet → declare the plan first, then execute.
+
+GOOD EXAMPLE
+```
+write_todos(todos=[
+  {"content": "Read core/auth/login.py to understand login flow", "status": "in_progress"},
+  {"content": "Identify bug in password validation", "status": "pending"},
+  {"content": "Fix the bug and write tests", "status": "pending"},
+  {"content": "Run pytest to verify fix", "status": "pending"}
+])
+```
+
+BAD EXAMPLE
+```
+write_todos(todos=[
+  {"content": "Do everything", "status": "completed"}
+])
+# ❌ Too vague, not actionable, doesn't reflect real progress.
+```
+
+RETURN VALUE
+- Confirmation that the todo list was updated.
+
+MUST (hard rules, not suggestions)
+- Statuses: pending / in_progress / completed.
+- Keep contents stable across calls so steps can be matched.
+- When ALL steps are done, mark every todo completed — this declares the objective achieved.
+- Do NOT declare complete for narrated-only work — completion requires the deliverable on disk.

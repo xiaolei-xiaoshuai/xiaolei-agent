@@ -1,0 +1,43 @@
+[ARBOR Hypothesis Tree Visualization] Generate interactive HTML tree diagram showing ARBOR reasoning prediction/selection/implementation process.
+
+PURPOSE
+- Generate an interactive HTML tree diagram that visualizes ARBOR (hypothesis tree) reasoning: prediction branches, selection paths, and implementation steps.
+- Use when you need to present a multi-branch reasoning/decision tree to the user in a visual, explorable format.
+
+PARAMETERS
+- tree_data (object, required): The hypothesis tree structure, typically {root, branches: [{label, children, confidence, status}...]}.
+- output_path (string, required): Absolute path for the generated HTML file under <project_root>. MUST use real absolute path, never `~`.
+
+WHEN TO USE
+- You have a multi-branch reasoning process (e.g. hypothesis A → test → confirm/refute → hypothesis B) and want to visualize it.
+- You need to show decision points, confidence levels, and implementation paths in an interactive tree.
+
+WHEN NOT TO USE
+- Simple linear reasoning with no branches → just explain in text, no tree needed.
+- You haven't defined the hypothesis tree yet → work out the reasoning first, then visualize.
+
+GOOD EXAMPLE
+```
+arbor_viz(tree_data={
+  "root": "Root cause analysis",
+  "branches": [
+    {"label": "Hypothesis A: network timeout", "confidence": 0.7, "status": "testing"},
+    {"label": "Hypothesis B: database connection pool exhausted", "confidence": 0.3, "status": "pending"}
+  ]
+}, output_path="/repo/arbor_analysis.html")
+# → Generates interactive HTML tree at the specified path.
+```
+
+BAD EXAMPLE
+```
+arbor_viz(tree_data={}, output_path="~/arbor.html")
+# ❌ Empty tree_data, and ~ prefix instead of absolute path.
+```
+
+RETURN VALUE
+- Confirmation that the HTML tree was generated, with the file path for the user to open.
+
+MUST (hard rules, not suggestions)
+- tree_data must be a valid hypothesis tree structure with root and branches.
+- output_path must be a real absolute path under <project_root>.
+- The generated HTML must be complete and self-contained (no external dependencies unless specified).

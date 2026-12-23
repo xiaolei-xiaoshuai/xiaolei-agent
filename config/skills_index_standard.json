@@ -1,0 +1,25 @@
+{
+  "skills_index_version": 1,
+  "built_at": "2026-09-16T09:43:57.358942+00:00",
+  "count": 1,
+  "sources": [
+    "prompts/agents",
+    "mcp/_impl",
+    "config/skill_agent_map.yaml"
+  ],
+  "audit": "tools/skills_ast_audit.py",
+  "skills": [
+    {
+      "name": "rag_search_handler",
+      "description": "mcp-tool: rag_search_handler",
+      "source": "mcp/_impl",
+      "identifier": "mcp/rag_search_handler.py",
+      "trust_level": "internal",
+      "path": "/Users/leiyuxuan/Desktop/小雷版agent_副本/mcp/_impl/rag_search_handler.py",
+      "tags": [
+        "mcp",
+        "tool"
+      ]
+    }
+  ]
+}

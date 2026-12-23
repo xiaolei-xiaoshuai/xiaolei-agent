@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小雷版 Agent — 真实场景测试对比演示</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 24px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .header h1 {
+      font-size: 32px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p { opacity: 0.6; font-size: 16px; }
+
+    .demo-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 16px 16px 0 0;
+    }
+
+    .panel.real::before { background: linear-gradient(90deg, #10b981, #34d399); }
+    .panel.expect::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+    .panel h2 {
+      font-size: 20px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: auto;
+    }
+
+    .badge.pass { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge.expect { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    .real-preview {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 12px;
+      padding: 24px;
+      margin-top: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .real-frame {
+      background: #fff;
+      color: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .frame-header {
+      background: #f1f5f9;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .frame-content {
+      padding: 24px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 24px;
+    }
+
+    .compare-table th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #94a3b8;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .compare-table td {
+      padding: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+    }
+
+    .compare-table tr:last-child td { border-bottom: none; }
+
+    .match { color: #34d399; }
+    .mismatch { color: #f87171; }
+
+    .result-summary {
+      grid-column: 1 / -1;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 16px;
+      padding: 28px;
+      margin-top: 32px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .result-summary h3 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      color: #34d399;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+
+    .stat-label { color: #94a3b8; }
+    .stat-value { color: #e2e8f0; font-weight: 600; }
+
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      opacity: 0.4;
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      .demo-container { grid-template-columns: 1fr; }
+      body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>小雷版 Agent — 真实场景测试对比演示</h1>
+    <p>通过 CLI 接口执行真实任务 · 对比演示：期望 vs 实际</p>
+  </div>
+
+  <div class="demo-container">
+    <div class="panel real">
+      <h2>
+        实际结果 (Real Result)
+        <span class="badge pass">✓ 验证通过</span>
+      </h2>
+      <div class="real-preview">
+        <div class="real-frame">
+          <div class="frame-header">
+            <span>test_real_scenario.html</span>
+            <span>1750 字节 · 66 行</span>
+          </div>
+          <div class="frame-content">
+            <h1 style="font-size:20px; margin-bottom:12px; color:#334155;">小雷版 Agent 真实场景测试</h1>
+            <p style="color:#64748b; margin-bottom:20px;">欢迎使用小雷版 Agent！这是一次真实场景下的文件写入与回读验证测试。</p>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:999px; padding:10px 20px; display:inline-block; font-family:monospace; color:#475569;">
+              当前时间戳：2026-12-07
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel expect">
+      <h2>
+        预期要求 (Expected)
+        <span class="badge expect">规格</span>
+      </h2>
+      <ul style="list-style: none; margin-bottom: 24px;">
+        <li style="padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+          <span class="match">✓</span> 文件名: <code>test_real_scenario.html</code>
+        </li>
+        <li style="padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+          <span class="match">✓</span> 页面标题: <code>小雷版 Agent 真实场景测试</code>
+        </li>
+        <li style="padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+          <span class="match">✓</span> 正文: 欢迎语 + 时间戳
+        </li>
+        <li style="padding: 10px 0;">
+          <span class="match">✓</span> 格式: 有效 HTML5 文档
+        </li>
+      </ul>
+      <div style="margin-top: 20px; padding: 16px; background: rgba(16, 185, 129, 0.05); border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.2);">
+        <strong>对比结论：</strong> 实际输出与预期规格完全一致，4/4 检查项通过。
+      </div>
+    </div>
+  </div>
+
+  <div class="result-summary">
+    <h3>验证记录</h3>
+    <div class="stat-row">
+      <span class="stat-label">执行接口</span>
+      <span class="stat-value">python3 cli.py (非交互单命令模式)</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">任务描述</span>
+      <span class="stat-value">在当前目录创建 test_real_scenario.html，含标题、欢迎语、时间戳，完成后回读验证</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">执行时间</span>
+      <span class="stat-value">2026-12-07 09:47</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">会话 ID</span>
+      <span class="stat-value">ccfb53cf</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">工具调用</span>
+      <span class="stat-value">3 次 (write_file ×1, read_file ×1, update_goal ×1) · 全部成功</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">输出路径</span>
+      <span class="stat-value">/Volumes/应用及项目扩展/小雷版agent/test_real_scenario.html</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">验证方式</span>
+      <span class="stat-value">read_file 回读，66/66 行全量一致，无截断</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">质量检查</span>
+      <span class="stat-value" style="color:#34d399;">✓ 通过</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    生成于 小雷版 Agent · 真实场景测试 · 对比演示页面
+  </div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+Deep text analysis (LLM-based). Analyze document content, extract key information, generate summaries.
+
+PURPOSE
+- Perform deep LLM-based analysis on text content: extract key information, identify entities, summarize, categorize, or detect sentiment/patterns.
+- Use when you need to understand and synthesize large volumes of text beyond simple keyword search.
+
+PARAMETERS
+- text (string, required): The text content to analyze. Can be document content, code comments, logs, etc.
+- analysis_type (string, required): Type of analysis: "summarize", "extract_entities", "categorize", "sentiment", "key_points", or "custom".
+- instructions (string, optional): Additional custom instructions for the analysis.
+
+WHEN TO USE
+- Analyzing document content to extract key findings, decisions, or action items.
+- Summarizing long text into concise key points.
+- Categorizing or tagging content based on predefined criteria.
+- Detecting sentiment, urgency, or risk signals in text.
+
+WHEN NOT TO USE
+- Searching for specific files or code → use search_files instead.
+- Simple keyword matching in files → use search_files (grep mode) instead.
+- The text is already short and clear → no deep analysis needed, just read it directly.
+
+GOOD EXAMPLE
+```
+text_analyzer(text="...long meeting notes...", analysis_type="extract_entities", instructions="Focus on action items, owners, and deadlines.")
+# → Returns structured list of action items with owners and deadlines.
+```
+
+BAD EXAMPLE
+```
+text_analyzer(text="", analysis_type="summarize")
+# ❌ Empty text, nothing to analyze.
+text_analyzer(text="...", analysis_type="invalid_type")
+# ❌ Invalid analysis_type, will fail or return poor results.
+```
+
+RETURN VALUE
+- Structured analysis result depending on analysis_type (summary, entity list, categories, sentiment score, key points, etc.).
+
+MUST (hard rules, not suggestions)
+- text must not be empty.
+- analysis_type must be one of: summarize, extract_entities, categorize, sentiment, key_points, custom.
+- For "custom" analysis_type, instructions must be provided.

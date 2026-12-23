@@ -1,0 +1,80 @@
+@requires: agents/explore, agents/build, agents/analyze, agents/read_write, agents/general
+
+Run multiple tasks in parallel or with dependencies using sub-agents.
+
+PARAMETERS
+- tasks (array, required): List of task definitions, each with {description, agent_type, depends_on, background}. Tasks without dependencies run simultaneously; tasks with dependencies wait for prerequisites.
+- agent_type (string, required per task): "explore" / "build" / "analyze" / "read_write" / "general".
+- depends_on (array, optional): List of task ids this task depends on.
+- background (boolean, optional): Whether to run as background sub-agent (default false).
+
+Use this tool when you need to execute multiple independent or related tasks efficiently.
+Tasks without dependencies run simultaneously. Tasks with dependencies wait for their prerequisites to complete before starting.
+
+Each task gets its own sub-agent session with appropriate permissions.
+Results from dependency tasks are automatically passed as context to dependent tasks.
+
+When to use:
+- Multiple independent research tasks (e.g., "explore codebase" + "search web" + "read docs")
+- Pipeline tasks where each step depends on the previous (e.g., "read file" → "analyze" → "summarize")
+- Mixed parallel + sequential workflows
+- Large projects requiring parallel analysis across multiple modules
+
+When NOT to use:
+- Single simple tasks (use the regular Task tool instead)
+- Tasks that need to share mutable state (they can't — each has its own session)
+
+单任务用 task，多任务有依赖/并行才用 orchestrate。
+
+持续操控 (对齐 codex — 多个后台子代理派出去后, 还能管):
+- orchestrate 是"一次性 DAG 并行" — 任务列表跑完即返回, 不挂后台。
+  要"派一堆后台子代理, 等先好的那个再决定下一步", 改用多个 task(background=true)
+  + wait_agent (等任意子代理 mailbox 有更新) 的组合, 而非 orchestrate。
+- 跑着的后台子代理可用 followup_task 插话追加指令、interrupt_agent 软打断卡住的那个。
+- 纪律: 关键路径不上移 — 下一步就依赖某结果时, 用前台 task 等它, 别派后台再 wait。
+
+失败/部分完成 → 先读交接卡, 别凭残缺开跑 (卡自动挂在每个没正常完成的任务返回里):
+- 某任务没正常完成时, 它的返回带 <subagent_handoff> 卡: <did_read>/<did_write> 是已探明/已改写的文件, <last_words> 是它的临终遗言 (N 任务并行路径只走机械兜底, 不 fan-out LLM)。
+- 消费顺序: 先看 <last_words> + <did_read>/<did_write> 直接续做未竟部分、复用已探明的文件, 不要拿同样的探查从头重做。
+- 卡里信息不足以看清死因/断点时, 才升级用 read_agent_history(session_id) 回查完整流水; 别默认翻全流水。
+
+Profile selection guide:
+- explore: read-only search, no file writes (find files, search code)
+- analyze: read-only analysis, produces findings但不写文件 (deep code analysis)
+- read_write: can read, write, AND spawn sub-agents (recommended for full report scenarios)
+- build: write code, fix bugs, no sub-agents (single implementation task)
+- general: all capabilities, no sub-agents (general purpose)
+
+Available agent types:
+{{agents/explore}}
+{{agents/build}}
+{{agents/analyze}}
+{{agents/read_write}}
+{{agents/general}}
+
+RETURN VALUE
+- Each sub-task result is returned as context to dependent tasks; independent task results returned together after all complete.
+- Final answer is NOT visible to the user — you must summarize and deliver it in your own reply.
+
+GOOD EXAMPLE
+```
+orchestrate(tasks=[
+  {"description": "探查 auth 模块登录流程", "agent_type": "explore"},
+  {"description": "分析 auth 模块代码架构", "agent_type": "analyze", "depends_on": ["task_0"]},
+])
+# ✅ 独立探查任务并行，分析任务依赖探查结果后再启动。
+```
+
+BAD EXAMPLE
+```
+orchestrate(tasks=[
+  {"description": "读一个文件", "agent_type": "build"},
+])
+# ❌ 单一简单任务，应该直接用 task 或 read_file，不必派 orchestrate。
+```
+
+MUST (hard rules, not suggestions)
+- 单任务用 task，多任务有依赖/并行才用 orchestrate。
+- 不要派需要共享可变状态的子代理（每个子代理有独立会话，无法共享状态）。
+- 子代理结果对用户不可见，你必须汇总后再给用户。
+- 关键路径不上移：下一步就依赖某子代理结果时，用前台 task 等它，不要派后台再 wait。

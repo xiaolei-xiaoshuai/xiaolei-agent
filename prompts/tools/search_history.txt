@@ -1,0 +1,51 @@
+Recall past conversations from the full ledger (every past dialogue verbatim, never deleted).
+The short-term memory only keeps the CURRENT session — anything from a previous session lives HERE, nowhere else.
+
+
+WHEN TO PREFER (over Shell/grep): 查『上次/之前/昨天』说过什么、找旧文件路径、回忆用户偏好或历史决策 → 用本工具搜账本（精确、带时间戳/会话 id、全文永不删）；Shell 的 grep 只能翻当前磁盘文件，翻不到已压缩/已删的对话原文。
+PARAMETERS
+- action (string, required): "search" / "recent" / "stats". search = keyword lookup (relevance-ranked, timestamp + session id per hit); recent = last N entries; stats = ledger overview.
+- query (string, optional): keyword(s) for search action. Multi-word = AND; ranking favors rare specific words. Search concrete terms (proper nouns, file names, tech names, version numbers).
+- session_id (string, optional): scope recent/search to one session.
+- role (string, optional): "user" finds the user's own phrasing; "assistant" finds advice/paths given.
+
+WHEN TO USE (trigger phrases — check the USER'S words, not yours):
+- "上次 / 之前 / 昨天 / 刚才那个" + ANY noun (file, task, project, advice, name): ALWAYS search_history FIRST, before any other tool (search_files/read_file/guessing paths).
+- EXCEPTION: if the task already contains a `<任务接续>` block, that block is the authoritative state — do NOT search the ledger to re-check it. Unrelated old sessions will drag you onto a different task. Search only when a specific fact is missing from the block; `action=recent` then defaults to the continued session.
+- User mentions a thing you have no file path for but sounds familiar ("上次那个卡片", "之前写的报告"): the file path/task details are IN the ledger — search before exploring the disk.
+- "我们之前聊到哪了 / 你上次说了什么": search or recent.
+Why first: disk search costs rounds and may miss renamed/deleted files; the ledger records exact paths and task wording from when it was created.
+
+HOW TO SEARCH (multi-word = AND; ranking favors rare specific words):
+- Search CONCRETE terms: proper nouns, file names, tech names, version numbers (萤火虫卡片, redis, fastapi). "优化" alone drowns in routine entries.
+- Zero hits? The tool auto-retries with OR; better to re-search with DIFFERENT words the original conversation likely used (users say "接口慢", not "数据库优化").
+- role="user" finds the user's own phrasing; role="assistant" finds advice/paths given.
+- Found a file path in a hit? Use it directly with read_file/edit_file — no need to re-search the disk.
+
+Actions:
+- search: keyword lookup (relevance-ranked, timestamp + session id per hit).
+- recent: last N entries (session_id scopes to one session).
+- stats: ledger overview.
+
+RETURN VALUE
+- Search results: list of hits with timestamp, session id, role, and matched text snippet.
+- Recent entries: last N ledger entries for the session.
+- Stats: ledger overview (entry count, session list, etc.).
+
+GOOD EXAMPLE
+```
+search_history(action="search", query="萤火虫卡片", role="user")
+# ✅ 搜索具体专有名词，定位到上次聊到的卡片文件路径，直接用 read_file 打开。
+```
+
+BAD EXAMPLE
+```
+search_history(action="search", query="优化")
+# ❌ 单个泛词淹没在大量日常条目中，几乎定位不到有用信息。
+```
+
+MUST (hard rules, not suggestions)
+- 用户说"上次 / 之前 / 昨天 / 刚才那个" + 任意名词时，ALWAYS 先调用 search_history，再用 search_files/read_file/猜路径。
+- 若任务已携带 `<任务接续>` block，该 block 是权威状态，不要搜索 ledger 重复核对；只在 block 缺失特定事实时才搜。
+- 找到文件路径后，直接用 read_file/edit_file 打开，无需重新在磁盘搜索。
+- 不要在未搜索 ledger 前就说"找不到/不存在"。

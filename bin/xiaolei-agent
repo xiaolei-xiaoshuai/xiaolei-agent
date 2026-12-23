@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Thin bin wrapper for xiaolei-agent CLI.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PY="${XIAOLEI_PYTHON:-$ROOT/.venv/bin/python}"
+[ -x "$PY" ] || PY="$(command -v python3 || true)"
+[ -n "$PY" ] || { echo "xiaolei: no python interpreter found" >&2; exit 127; }
+cd "$ROOT"
+exec "$PY" "$ROOT/cli.py" "$@"

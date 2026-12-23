@@ -1,0 +1,61 @@
+Search for files by name, or search file contents. Pick ONE of the two modes by which parameter you pass — there is no "mode" parameter.
+
+PURPOSE
+- Find files by name pattern → pass `pattern` (glob).
+- Search file contents for a pattern → pass `content_pattern` (grep).
+
+PARAMETERS
+- pattern (string, optional): Glob filename pattern, e.g. `*.py`, `src/**/*.ts`. Use this alone to find files by name.
+- content_pattern (string, optional): Content regex, e.g. `def login`, `TODO`. Use this alone to search inside files.
+  Exactly one of `pattern` / `content_pattern` is required. Passing `content_pattern` is what switches to content search.
+- literal_text (boolean, optional, content_pattern only): If true, treat content_pattern as a literal fixed string (grep -F), not a regex. Use when the pattern contains regex metacharacters ($, [, ], ., +, *, etc.) and you want an exact substring match.
+- case_sensitive (boolean, optional, content_pattern only): If false, match case-insensitively (grep -i). Default true — case-sensitive matching.
+- include (string, optional, content_pattern only): File filter for content search, e.g. `*.py`. Cuts search scope a lot — use it whenever you know the language.
+- path (string, optional): Directory to search. Defaults to the current project root. Pass the real absolute path, no `~` prefix.
+- limit (integer, optional): Max result count, default 200.
+- timeout (number, optional): Content-search timeout in seconds, default 60, max 600. Raise it for big repos, or narrow `path` instead.
+
+WHEN TO USE
+- Locating files by name or pattern → `pattern` (glob).
+- Finding where a symbol/function is defined → `content_pattern` with the name, plus `include="*.py"`.
+- Cross-referencing usages across the codebase → `content_pattern`.
+
+WHEN NOT TO USE
+- Reading file content → use read_file after you find the file (or `scan_dir` to batch-read several).
+- General web search → use web_search instead.
+- Re-searching the same target 3+ times → stop spinning, produce output based on what you found.
+- Content search timing out → narrow `path` to the real subdirectory, or raise `timeout`. Do NOT fall back to shelling out `grep` yourself; this tool does the same thing with the same guards.
+
+GOOD EXAMPLE
+```
+search_files(pattern="src/**/*.py")
+# → Find all Python files under src.
+
+search_files(content_pattern="def login", include="*.py")
+# → Find where `def login` is defined in Python files.
+
+search_files(content_pattern="deadline", literal_text=true, path="/repo/agent-service", include="*.py")
+# → Exact substring match, scoped to one service.
+```
+
+BAD EXAMPLE
+```
+search_files(mode="grep", pattern="def login")
+# ❌ There is no `mode` parameter. `pattern` is a GLOB filename pattern —
+#    "def login" as a glob matches no filename, so this returns "未找到匹配文件"
+#    even though the code exists. Use content_pattern="def login" instead.
+
+search_files(content_pattern="def.login", literal_text=false)
+# ❌ "def.login" as regex matches "defXlogin" — probably not what you want. Use literal_text=true.
+```
+
+MUST (hard rules, not suggestions)
+- 探查同一目标最多 2 次。第 3 次同模式 = 原地空转，必须基于已有结果推进或产出。
+- 估完规模（文件数/目录数）就停下，够了就产出结论，别反复搜确认。
+- 路径 MUST 真实存在。search 目标路径查空时核对 <project_root> 真实仓库根，不要换 ~ 前缀再试。工具会在路径不存在时回显真实仓库根，照做即可。
+- 内容搜索 MUST 带 `include`（已知语言时）或缩小 `path` —— 全仓库递归很慢，超时了就照报错里的建议做，别改道去 execute_shell 拼 grep。
+
+WHEN TO USE literal_text=true
+- Searching for literal strings with special chars (JSON snippets, URLs, log lines, regex-looking text).
+- You want an exact substring and don't care about regex.
+- A previous regex search failed with "正则表达式错误" — retry with literal_text=true.

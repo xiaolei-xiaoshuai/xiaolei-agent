@@ -1,0 +1,140 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+.venv/
+venv/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Editor history
+.history/
+.opencode/
+.trae/
+.superpowers/
+
+# Logs
+*.log
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Test reports
+test_reports/
+pytest-*
+.coverage
+htmlcov/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Vector DB
+chroma_db/
+faiss_index/
+
+# Cache
+.cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Output / uploads
+output/
+uploads/
+
+# Backup files
+*.bak
+*.backup_*
+
+# Project management
+todo.md
+
+# Archive
+*.zip
+*.tar.gz
+
+# Obsidian workspace
+.obsidian/
+
+# Memory search cache
+.memsearch/
+
+# Runtime data (auto-generated)
+data/task_snapshots/
+data/alarms.json
+data/metrics.json
+data/monitoring.log
+data/*.csv
+
+# Generated chart outputs
+mcp/_impl/data_analysis/output/
+
+# Old scripts directory (all one-time scripts removed)
+scripts/
+
+# Generated reports & session data (privacy)
+.report.json
+.omo/
+code_analysis_report.md
+python_vs_javascript_version_comparison.md
+docs/
+
+# 测试运行时生成的输出
+snake_game/
+node_modules/
+**/__pycache__/
+
+# SQLite WAL side-files (conversations.db 运行时伴生文件, 非提交物)
+*.db-shm
+*.db-wal
+core/data/llm_latency.jsonl
+
+# Backed-up virtual environments (large, machine-specific)
+.venv-backup-*/
+.codegraph.json
+
+# Local reports and preview artifacts (2026-10-13)
+.fleet_live_preview.html
+.fleet_live_preview.*.html
+.playwright-mcp/
+
+# 写文件/改文件的"撤销备份"补丁 (运行时产物, 文件名带时间戳, 会无限增长)
+# 2026-10-19: 生产仍落 <项目>/artifacts/patches/, 但不再入库; 测试已隔离到 tmp_path。
+artifacts/
+
+# agent 跑测试时写下的报告残留
+tests/report.md
+.fleet_live_preview.html
+.fleet_live_preview.*.html

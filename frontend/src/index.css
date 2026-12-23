@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: #0b0e14;
+  color: #e6e8ef;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 细滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3f52 transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #3a3f52; border-radius: 4px; }
+
+/* token 流式打字光标 */
+.cursor-blink::after {
+  content: "▋";
+  margin-left: 1px;
+  animation: blink 1s steps(1) infinite;
+  color: #7c8cff;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ── 助手消息 Markdown 排版 (高级感) ── */
+.md { line-height: 1.65; word-break: break-word; }
+.md > *:first-child { margin-top: 0; }
+.md > *:last-child { margin-bottom: 0; }
+.md p { margin: 0.5em 0; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 600; margin: 0.8em 0 0.4em; }
+.md h1 { font-size: 1.25em; }
+.md h2 { font-size: 1.1em; }
+.md h3 { font-size: 1em; }
+.md ul, .md ol { padding-left: 1.4em; margin: 0.5em 0; }
+.md li { margin: 0.2em 0; }
+.md blockquote {
+  border-left: 3px solid #3d4a78;
+  padding-left: 0.8em;
+  margin: 0.6em 0;
+  color: #98a1c0;
+}
+.md table { border-collapse: collapse; margin: 0.6em 0; font-size: 0.9em; }
+.md th, .md td { border: 1px solid #262c40; padding: 0.35em 0.6em; }
+.md th { background: #161b29; }
+.md strong { color: #fff; font-weight: 600; }
+.md hr { border: 0; border-top: 1px solid #262c40; margin: 1em 0; }
